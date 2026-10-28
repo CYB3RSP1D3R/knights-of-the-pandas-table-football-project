@@ -1,0 +1,13 @@
+# Data processing packages
+floodlight==1.2.0
+pandas==2.2.3
+numpy>=2.1.0
+matplotlib>=3.11.2
+scipy>=1.14.0
+gdown>=6.4.2
+seaborn>=0.13.2
+
+# Jupyter Notebooks packages
+jupyterlab>=4.0.0
+notebook>=7.0.0
+ipywidgets>=8.1.0
