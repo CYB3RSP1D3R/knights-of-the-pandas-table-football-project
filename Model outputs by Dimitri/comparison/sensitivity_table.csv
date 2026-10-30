@@ -1,0 +1,9 @@
+variant,n,mean area,coef (m² per +10 load),coef as % of mean area,t,R²,LOMO gain from load %
+window 15 min,857,353.0,-12.98,-3.67,-7.605,0.619,0.7
+window 30 min,507,347.0,-15.085,-4.34,-6.663,0.617,1.1
+window 45 min,389,344.0,-16.499,-4.79,-6.006,0.597,-0.0
+"30 min, ≥ 15 min on pitch",359,360.0,-13.057,-3.62,-4.821,0.731,0.2
+"30 min, full windows only (≥ 28 min)",309,373.0,-13.034,-3.49,-4.253,0.737,0.1
+"30 min, without J03WQQ (red card)",421,346.0,-15.265,-4.41,-6.162,0.613,0.6
+"30 min, first hour only (windows 0 and 30)",244,356.0,-15.267,-4.29,-4.18,0.771,-1.0
+"baseline share, GK in, all frames (G8f row 0)",355,,,-2.22,-2.833,0.631,0.6

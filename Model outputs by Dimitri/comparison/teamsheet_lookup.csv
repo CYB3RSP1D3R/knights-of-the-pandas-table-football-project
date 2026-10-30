@@ -1,0 +1,240 @@
+match,side,xID,person,name,short_name,position
+DFL-MAT-J03WMX,away,0,DFL-OBJ-0002DR,Yann Sommer,Y. Sommer,TW
+DFL-MAT-J03WMX,away,1,DFL-OBJ-0000LT,Sven Ulreich,S. Ulreich,
+DFL-MAT-J03WMX,away,2,DFL-OBJ-0000RP,Eric Maxim Choupo-Moting,E. Choupo-Moting,STZ
+DFL-MAT-J03WMX,away,3,DFL-OBJ-0000IA,Thomas Müller,T. Müller,ZO
+DFL-MAT-J03WMX,away,4,DFL-OBJ-J00USE,Daley Blind,D. Blind,
+DFL-MAT-J03WMX,away,5,DFL-OBJ-000191,Leon Christoph Goretzka,Leon Goretzka,DML
+DFL-MAT-J03WMX,away,6,DFL-OBJ-J0117H,Sadio Mané,S. Mané,
+DFL-MAT-J03WMX,away,7,DFL-OBJ-0027G6,Serge David Gnabry,Serge Gnabry,STZ
+DFL-MAT-J03WMX,away,8,DFL-OBJ-0002F5,Joshua Walter Kimmich,Joshua Kimmich,DMR
+DFL-MAT-J03WMX,away,9,DFL-OBJ-0026PM,Kingsley Junior Coman,Kingsley Coman,OLM
+DFL-MAT-J03WMX,away,10,DFL-OBJ-0002AU,Leroy Aziz Sané,Leroy Sané,ORM
+DFL-MAT-J03WMX,away,11,DFL-OBJ-J015S4,Joao Pedro Cavaco Cancelo,Joao Cancelo,DLM
+DFL-MAT-J03WMX,away,12,DFL-OBJ-0027KL,Dayotchanculle Oswald Upamecano,Dayot Upamecano,IVR
+DFL-MAT-J03WMX,away,13,DFL-OBJ-0027G0,Benjamin Jacques Marcel Pavard,Benjamin Pavard,RV
+DFL-MAT-J03WMX,away,14,DFL-OBJ-J017RE,Matthijs de Ligt,M. de Ligt,IVL
+DFL-MAT-J03WMX,away,15,DFL-OBJ-J01APO,Noussair Mazraoui,N. Mazraoui,LV
+DFL-MAT-J03WMX,away,16,DFL-OBJ-J01B8N,Ryan Jiro Gravenberch,Ryan Gravenberch,DML
+DFL-MAT-J03WMX,away,17,DFL-OBJ-002GIC,Josip Stanišić,J. Stanišić,
+DFL-MAT-J03WMX,away,18,DFL-OBJ-002GCR,Jamal Musiala,J. Musiala,ZO
+DFL-MAT-J03WMX,away,19,DFL-OBJ-J01N65,Mathys Henri Tel,Mathys Tel,STL
+DFL-MAT-J03WMX,home,0,DFL-OBJ-0027AX,Florian Kainz,F. Kainz,ZO
+DFL-MAT-J03WMX,home,1,DFL-OBJ-0000M0,Timo Phil Horn,Timo Horn,
+DFL-MAT-J03WMX,home,2,DFL-OBJ-00012X,Jonas Armin Hector,Jonas Hector,LV
+DFL-MAT-J03WMX,home,3,DFL-OBJ-000270,Davie Selke,D. Selke,STZ
+DFL-MAT-J03WMX,home,4,DFL-OBJ-0002HE,Marvin Schwäbe,M. Schwäbe,TW
+DFL-MAT-J03WMX,home,5,DFL-OBJ-0002BO,Benno Schmitz,B. Schmitz,RV
+DFL-MAT-J03WMX,home,6,DFL-OBJ-0027V2,Kingsley Schindler,K. Schindler,RV
+DFL-MAT-J03WMX,home,7,DFL-OBJ-0027B6,Timo Bernd Hübers,Timo Hübers,IVR
+DFL-MAT-J03WMX,home,8,DFL-OBJ-0026ZI,Kristian Majdahl Pedersen,Kristian Pedersen,LV
+DFL-MAT-J03WMX,home,9,DFL-OBJ-0028BD,Linton Maina,L. Maina,OLM
+DFL-MAT-J03WMX,home,10,DFL-OBJ-002GBW,Tim Lemperle,T. Lemperle,STZ
+DFL-MAT-J03WMX,home,11,DFL-OBJ-002G89,Jan Uwe Thielmann,Jan Thielmann,STZ
+DFL-MAT-J03WMX,home,12,DFL-OBJ-002G4A,Ellyes Joris Skhiri,Ellyes Skhiri,DML
+DFL-MAT-J03WMX,home,13,DFL-OBJ-002GLJ,Dimitrios Limnios,D. Limnios,
+DFL-MAT-J03WMX,home,14,DFL-OBJ-J01BGM,Dejan Ljubicic,D. Ljubicic,ORM
+DFL-MAT-J03WMX,home,15,DFL-OBJ-002G0R,Luca Jannis Kilian,Luca Kilian,
+DFL-MAT-J03WMX,home,16,DFL-OBJ-J01D1W,Julian Jeffrey Gaston Chabot,Jeff Chabot,IVL
+DFL-MAT-J03WMX,home,17,DFL-OBJ-J01DVC,Denis Huseinbašić,D. Huseinbašić,ZO
+DFL-MAT-J03WMX,home,18,DFL-OBJ-002GKO,Eric Martel,E. Martel,DMR
+DFL-MAT-J03WMX,home,19,DFL-OBJ-J01LJ2,Mathias Flaga Olesen,Mathias Olesen,
+DFL-MAT-J03WOH,home,0,DFL-OBJ-00008K,Rouwen Hennings,R. Hennings,STZ
+DFL-MAT-J03WOH,home,1,DFL-OBJ-000170,Raphael Wolf,R. Wolf,
+DFL-MAT-J03WOH,home,2,DFL-OBJ-00003X,Daniel Ginczek,D. Ginczek,STZ
+DFL-MAT-J03WOH,home,3,DFL-OBJ-0000NZ,Matthias Jürgen Zimmermann,Matthias Zimmermann,RV
+DFL-MAT-J03WOH,home,4,DFL-OBJ-00006V,André Hoffmann,A. Hoffmann,IVR
+DFL-MAT-J03WOH,home,5,DFL-OBJ-0000F8,Felix Klaus,F. Klaus,ORM
+DFL-MAT-J03WOH,home,6,DFL-OBJ-J0130T,Jorrit Petrus Carolina Hendrix,Jorrit Hendrix,DML
+DFL-MAT-J03WOH,home,7,DFL-OBJ-00028V,Marcel Sobottka,M. Sobottka,DMR
+DFL-MAT-J03WOH,home,8,DFL-OBJ-J014UG,Jordy Adriana Jozefina de Wijs,Jordy de Wijs,IVL
+DFL-MAT-J03WOH,home,9,DFL-OBJ-002FXT,Dawid Igor Kownacki,Dawid Kownacki,ZO
+DFL-MAT-J03WOH,home,10,DFL-OBJ-0026RH,Emmanuel Iyoha,E. Iyoha,ZO
+DFL-MAT-J03WOH,home,11,DFL-OBJ-0028FW,Florian Kastenmeier,F. Kastenmeier,TW
+DFL-MAT-J03WOH,home,12,DFL-OBJ-J01CP5,Nicolas Gavory,N. Gavory,LV
+DFL-MAT-J03WOH,home,13,DFL-OBJ-002G5J,Shinta Karl Appelkamp,Shinta Appelkamp,OLM
+DFL-MAT-J03WOH,home,14,DFL-OBJ-002GMO,Tim Christopher Oberdorf,Tim Oberdorf,
+DFL-MAT-J03WOH,home,15,DFL-OBJ-002GM1,Kristoffer Paul Peterson,Kristoffer Peterson,OLM
+DFL-MAT-J03WOH,home,16,DFL-OBJ-002GM9,Christoph Klarer,C. Klarer,IVR
+DFL-MAT-J03WOH,home,17,DFL-OBJ-J01H9X,Ao Tanaka,A. Tanaka,
+DFL-MAT-J03WOH,home,18,DFL-OBJ-J01KJ5,Michal Karbownik,M. Karbownik,
+DFL-MAT-J03WOH,home,19,DFL-OBJ-J01L1F,Kwadwo Kyeremeh Baah,Kwadwo Baah,ORM
+DFL-MAT-J03WOH,away,0,DFL-OBJ-0026UQ,Leon Guwara,L. Guwara,LV
+DFL-MAT-J03WOH,away,1,DFL-OBJ-002651,Benedikt Steffen Gimber,Benedikt Gimber,DMR
+DFL-MAT-J03WOH,away,2,DFL-OBJ-0027XP,Joshua Mees,J. Mees,OLM
+DFL-MAT-J03WOH,away,3,DFL-OBJ-00268T,Steve Breitkreuz,S. Breitkreuz,IVR
+DFL-MAT-J03WOH,away,4,DFL-OBJ-0028OR,Prince Osei Owusu,P. Owusu,STL
+DFL-MAT-J03WOH,away,5,DFL-OBJ-0027B0,Nicklas Shipnoski,N. Shipnoski,ORM
+DFL-MAT-J03WOH,away,6,DFL-OBJ-002GNH,Dejan Stojanovic,D. Stojanovic,TW
+DFL-MAT-J03WOH,away,7,DFL-OBJ-002850,Alexander Weidinger,A. Weidinger,
+DFL-MAT-J03WOH,away,8,DFL-OBJ-0027VS,Maximilian Thalhammer,M. Thalhammer,DML
+DFL-MAT-J03WOH,away,9,DFL-OBJ-0027P7,Christian Viet,C. Viet,ORM
+DFL-MAT-J03WOH,away,10,DFL-OBJ-0028CD,Charalambos Makridis,C. Makridis,ORM
+DFL-MAT-J03WOH,away,11,DFL-OBJ-002GAB,Aygün Yildirim,A. Yildirim,STZ
+DFL-MAT-J03WOH,away,12,DFL-OBJ-0028SW,Konrad Faber,K. Faber,RV
+DFL-MAT-J03WOH,away,13,DFL-OBJ-002G2Y,Andreas Albers Nielsen,Andreas Albers,ZO
+DFL-MAT-J03WOH,away,14,DFL-OBJ-J01CN9,Lasse Günther,L. Günther,
+DFL-MAT-J03WOH,away,15,DFL-OBJ-002GDZ,Kaan Caliskaner,K. Caliskaner,STR
+DFL-MAT-J03WOH,away,16,DFL-OBJ-002GEE,Jan Elvedi,J. Elvedi,IVL
+DFL-MAT-J03WOH,away,17,DFL-OBJ-J01FDY,Minos Gouras,M. Gouras,
+DFL-MAT-J03WOH,away,18,DFL-OBJ-002GFH,Scott Fitzgerald Kennedy,Scott Kennedy,LV
+DFL-MAT-J03WOY,home,0,DFL-OBJ-000170,Raphael Wolf,R. Wolf,
+DFL-MAT-J03WOY,home,1,DFL-OBJ-0000NZ,Matthias Jürgen Zimmermann,Matthias Zimmermann,RV
+DFL-MAT-J03WOY,home,2,DFL-OBJ-0000F8,Felix Klaus,F. Klaus,ORM
+DFL-MAT-J03WOY,home,3,DFL-OBJ-J0130T,Jorrit Petrus Carolina Hendrix,Jorrit Hendrix,DML
+DFL-MAT-J03WOY,home,4,DFL-OBJ-00028V,Marcel Sobottka,M. Sobottka,DMR
+DFL-MAT-J03WOY,home,5,DFL-OBJ-002FXT,Dawid Igor Kownacki,Dawid Kownacki,STZ
+DFL-MAT-J03WOY,home,6,DFL-OBJ-0026RH,Emmanuel Iyoha,E. Iyoha,STZ
+DFL-MAT-J03WOY,home,7,DFL-OBJ-0028FW,Florian Kastenmeier,F. Kastenmeier,TW
+DFL-MAT-J03WOY,home,8,DFL-OBJ-002G5J,Shinta Karl Appelkamp,Shinta Appelkamp,ZO
+DFL-MAT-J03WOY,home,9,DFL-OBJ-J01D0C,Niko Vukančić,N. Vukančić,
+DFL-MAT-J03WOY,home,10,DFL-OBJ-002GMO,Tim Christopher Oberdorf,Tim Oberdorf,IVR
+DFL-MAT-J03WOY,home,11,DFL-OBJ-002GM1,Kristoffer Paul Peterson,Kristoffer Peterson,OLM
+DFL-MAT-J03WOY,home,12,DFL-OBJ-002GM9,Christoph Klarer,C. Klarer,IVL
+DFL-MAT-J03WOY,home,13,DFL-OBJ-J01H9X,Ao Tanaka,A. Tanaka,DML
+DFL-MAT-J03WOY,home,14,DFL-OBJ-J01JQC,Daniel Bunk,D. Bunk,ZO
+DFL-MAT-J03WOY,home,15,DFL-OBJ-J01KE3,David Savic,D. Savic,
+DFL-MAT-J03WOY,home,16,DFL-OBJ-J01KJ5,Michal Karbownik,M. Karbownik,LV
+DFL-MAT-J03WOY,home,17,DFL-OBJ-J01L1F,Kwadwo Kyeremeh Baah,Kwadwo Baah,ORM
+DFL-MAT-J03WOY,home,18,DFL-OBJ-J01NQ8,Elione Fernandes Neto,E. Fernandes Neto,OLM
+DFL-MAT-J03WOY,home,19,DFL-OBJ-J01PRX,Tom Geerkens,T. Geerkens,
+DFL-MAT-J03WOY,away,0,DFL-OBJ-0028JQ,Ridge Munsy,R. Munsy,STZ
+DFL-MAT-J03WOY,away,1,DFL-OBJ-002FZB,Markus Kolke,M. Kolke,TW
+DFL-MAT-J03WOY,away,2,DFL-OBJ-0002GW,Lukas Hinterseer,L. Hinterseer,
+DFL-MAT-J03WOY,away,3,DFL-OBJ-0028IJ,Pascal Breier,P. Breier,OLM
+DFL-MAT-J03WOY,away,4,DFL-OBJ-00019R,John Verhoek,J. Verhoek,STL
+DFL-MAT-J03WOY,away,5,DFL-OBJ-0001IG,Nico Neidhart,N. Neidhart,DRM
+DFL-MAT-J03WOY,away,6,DFL-OBJ-0001CF,Thomas Meißner,T. Meißner,IVR
+DFL-MAT-J03WOY,away,7,DFL-OBJ-0002IR,Damian Roßbach,D. Roßbach,
+DFL-MAT-J03WOY,away,8,DFL-OBJ-002FXA,Kai Pröger,K. Pröger,STR
+DFL-MAT-J03WOY,away,9,DFL-OBJ-J0153J,Lukas Scherff,L. Scherff,
+DFL-MAT-J03WOY,away,10,DFL-OBJ-0025BB,Lukas Thomas Fröde,Lukas Fröde,IVZ
+DFL-MAT-J03WOY,away,11,DFL-OBJ-00264V,Nils-Jonathan Körber,Nils Körber,
+DFL-MAT-J03WOY,away,12,DFL-OBJ-0026ZT,Anderson-Lenda Lucoqui,Anderson Lucoqui,DLM
+DFL-MAT-J03WOY,away,13,DFL-OBJ-J0196K,Dennis Dressel,D. Dressel,DMZ
+DFL-MAT-J03WOY,away,14,DFL-OBJ-00286X,Rick van Drongelen,R. van Drongelen,IVL
+DFL-MAT-J03WOY,away,15,DFL-OBJ-0028KZ,Kangni Frederic Ananou,Frederic Ananou,IVR
+DFL-MAT-J03WOY,away,16,DFL-OBJ-002GLL,Svante Ulf Ingel Ingelsson,Svante Ingelsson,HL
+DFL-MAT-J03WOY,away,17,DFL-OBJ-J01GG9,Dong-gyeong Lee,D. Lee,HL
+DFL-MAT-J03WOY,away,18,DFL-OBJ-J01KGY,Sebastien Thill,S. Thill,HR
+DFL-MAT-J03WOY,away,19,DFL-OBJ-J01MF0,Nils Gustav Georg Fröling,Nils Fröling,ORM
+DFL-MAT-J03WPY,away,0,DFL-OBJ-0001BX,Enrico Valentini,E. Valentini,RV
+DFL-MAT-J03WPY,away,1,DFL-OBJ-00008F,Christopher Wolfgang Georg August Schindler,Christopher Schindler,IVR
+DFL-MAT-J03WPY,away,2,DFL-OBJ-0000EJ,Johannes Geis,J. Geis,DMZ
+DFL-MAT-J03WPY,away,3,DFL-OBJ-0001HW,Christian Mathenia,C. Mathenia,TW
+DFL-MAT-J03WPY,away,4,DFL-OBJ-0001LJ,Jan Kwasi Gyamerah,Jan Gyamerah,RV
+DFL-MAT-J03WPY,away,5,DFL-OBJ-00265W,Pascal Köpke,P. Köpke,
+DFL-MAT-J03WPY,away,6,DFL-OBJ-002595,Mats Møller Dæhli,M. Møller Dæhli,OLM
+DFL-MAT-J03WPY,away,7,DFL-OBJ-002G5E,Carl Klaus,C. Klaus,
+DFL-MAT-J03WPY,away,8,DFL-OBJ-0026IA,Erik Wekesser,E. Wekesser,OLM
+DFL-MAT-J03WPY,away,9,DFL-OBJ-00286U,Manuel Paul Wintzheimer,Manuel Wintzheimer,HL
+DFL-MAT-J03WPY,away,10,DFL-OBJ-J0178P,Kwadwo Antwi Duah,Kwadwo Duah,STR
+DFL-MAT-J03WPY,away,11,DFL-OBJ-0028BZ,Christoph Daferner,C. Daferner,STL
+DFL-MAT-J03WPY,away,12,DFL-OBJ-0028T3,Lino Tempelmann,L. Tempelmann,ZO
+DFL-MAT-J03WPY,away,13,DFL-OBJ-002G68,James Alexander Lawrence,James Lawrence,IVL
+DFL-MAT-J03WPY,away,14,DFL-OBJ-002FYC,Fabian Nürnberger,F. Nürnberger,LV
+DFL-MAT-J03WPY,away,15,DFL-OBJ-002G78,Lukas Schleimer,L. Schleimer,STR
+DFL-MAT-J03WPY,away,16,DFL-OBJ-002GG4,Jens Castrop,J. Castrop,ORM
+DFL-MAT-J03WPY,away,17,DFL-OBJ-002GLC,Erik Shuranov,E. Shuranov,
+DFL-MAT-J03WPY,away,18,DFL-OBJ-J01IUM,Bryang William Kayo,Bryang Kayo,
+DFL-MAT-J03WPY,away,19,DFL-OBJ-J01K2L,Sadik Fofana,S. Fofana,DMZ
+DFL-MAT-J03WPY,home,0,DFL-OBJ-00008K,Rouwen Hennings,R. Hennings,STZ
+DFL-MAT-J03WPY,home,1,DFL-OBJ-000170,Raphael Wolf,R. Wolf,
+DFL-MAT-J03WPY,home,2,DFL-OBJ-0000NZ,Matthias Jürgen Zimmermann,Matthias Zimmermann,RV
+DFL-MAT-J03WPY,home,3,DFL-OBJ-0000F8,Felix Klaus,F. Klaus,ORM
+DFL-MAT-J03WPY,home,4,DFL-OBJ-00028V,Marcel Sobottka,M. Sobottka,DML
+DFL-MAT-J03WPY,home,5,DFL-OBJ-002FXT,Dawid Igor Kownacki,Dawid Kownacki,STZ
+DFL-MAT-J03WPY,home,6,DFL-OBJ-0026RH,Emmanuel Iyoha,E. Iyoha,OLM
+DFL-MAT-J03WPY,home,7,DFL-OBJ-0028FW,Florian Kastenmeier,F. Kastenmeier,TW
+DFL-MAT-J03WPY,home,8,DFL-OBJ-J01CP5,Nicolas Gavory,N. Gavory,LV
+DFL-MAT-J03WPY,home,9,DFL-OBJ-002G5J,Shinta Karl Appelkamp,Shinta Appelkamp,ZO
+DFL-MAT-J03WPY,home,10,DFL-OBJ-J01D0C,Niko Vukančić,N. Vukančić,
+DFL-MAT-J03WPY,home,11,DFL-OBJ-002GMO,Tim Christopher Oberdorf,Tim Oberdorf,IVR
+DFL-MAT-J03WPY,home,12,DFL-OBJ-002GM1,Kristoffer Paul Peterson,Kristoffer Peterson,ORM
+DFL-MAT-J03WPY,home,13,DFL-OBJ-002GM9,Christoph Klarer,C. Klarer,IVL
+DFL-MAT-J03WPY,home,14,DFL-OBJ-J01H9X,Ao Tanaka,A. Tanaka,DMR
+DFL-MAT-J03WPY,home,15,DFL-OBJ-J01JQC,Daniel Bunk,D. Bunk,
+DFL-MAT-J03WPY,home,16,DFL-OBJ-J01KJ5,Michal Karbownik,M. Karbownik,LV
+DFL-MAT-J03WPY,home,17,DFL-OBJ-J01L1F,Kwadwo Kyeremeh Baah,Kwadwo Baah,
+DFL-MAT-J03WPY,home,18,DFL-OBJ-J01NQ8,Elione Fernandes Neto,E. Fernandes Neto,ZO
+DFL-MAT-J03WPY,home,19,DFL-OBJ-J01PRX,Tom Geerkens,T. Geerkens,
+DFL-MAT-J03WQQ,home,0,DFL-OBJ-00005H,Adam Bodzek,A. Bodzek,DMR
+DFL-MAT-J03WQQ,home,1,DFL-OBJ-00008K,Rouwen Hennings,R. Hennings,STR
+DFL-MAT-J03WQQ,home,2,DFL-OBJ-000170,Raphael Wolf,R. Wolf,
+DFL-MAT-J03WQQ,home,3,DFL-OBJ-0000NZ,Matthias Jürgen Zimmermann,Matthias Zimmermann,IVR
+DFL-MAT-J03WQQ,home,4,DFL-OBJ-00006V,André Hoffmann,A. Hoffmann,IVL
+DFL-MAT-J03WQQ,home,5,DFL-OBJ-0000F8,Felix Klaus,F. Klaus,RM
+DFL-MAT-J03WQQ,home,6,DFL-OBJ-J0130T,Jorrit Petrus Carolina Hendrix,Jorrit Hendrix,DML
+DFL-MAT-J03WQQ,home,7,DFL-OBJ-002FXT,Dawid Igor Kownacki,Dawid Kownacki,STL
+DFL-MAT-J03WQQ,home,8,DFL-OBJ-0026RH,Emmanuel Iyoha,E. Iyoha,LM
+DFL-MAT-J03WQQ,home,9,DFL-OBJ-0028FW,Florian Kastenmeier,F. Kastenmeier,TW
+DFL-MAT-J03WQQ,home,10,DFL-OBJ-002G5J,Shinta Karl Appelkamp,Shinta Appelkamp,ZO
+DFL-MAT-J03WQQ,home,11,DFL-OBJ-J01CVM,Marcel Mansfeld,M. Mansfeld,
+DFL-MAT-J03WQQ,home,12,DFL-OBJ-002GMO,Tim Christopher Oberdorf,Tim Oberdorf,IVL
+DFL-MAT-J03WQQ,home,13,DFL-OBJ-002GM1,Kristoffer Paul Peterson,Kristoffer Peterson,RM
+DFL-MAT-J03WQQ,home,14,DFL-OBJ-002GM9,Christoph Klarer,C. Klarer,IVZ
+DFL-MAT-J03WQQ,home,15,DFL-OBJ-J01JQC,Daniel Bunk,D. Bunk,
+DFL-MAT-J03WQQ,home,16,DFL-OBJ-J01KJ5,Michal Karbownik,M. Karbownik,DMR
+DFL-MAT-J03WQQ,home,17,DFL-OBJ-J01L1F,Kwadwo Kyeremeh Baah,Kwadwo Baah,STL
+DFL-MAT-J03WQQ,home,18,DFL-OBJ-J01NQ8,Elione Fernandes Neto,E. Fernandes Neto,
+DFL-MAT-J03WQQ,home,19,DFL-OBJ-J01OYT,Benjamin Böckle,B. Böckle,
+DFL-MAT-J03WQQ,away,0,DFL-OBJ-0000S8,Sascha Burchert,S. Burchert,
+DFL-MAT-J03WQQ,away,1,DFL-OBJ-0027W9,Luca-Milan Zander,Luca Zander,RV
+DFL-MAT-J03WQQ,away,2,DFL-OBJ-0002EL,Leart Paqarada,L. Paqarada,DLM
+DFL-MAT-J03WQQ,away,3,DFL-OBJ-J014L2,Jackson Alexander Irvine,Jackson Irvine,HR
+DFL-MAT-J03WQQ,away,4,DFL-OBJ-J0157X,Manolis Saliakas,M. Saliakas,DRM
+DFL-MAT-J03WQQ,away,5,DFL-OBJ-0026V5,Marcel Hartel,M. Hartel,HL
+DFL-MAT-J03WQQ,away,6,DFL-OBJ-0027AY,Johannes Eggestein,J. Eggestein,OLM
+DFL-MAT-J03WQQ,away,7,DFL-OBJ-0027UQ,Lars Ritzka,L. Ritzka,
+DFL-MAT-J03WQQ,away,8,DFL-OBJ-0027QN,Lukas Stephan Horst Daschner,Lukas Daschner,STR
+DFL-MAT-J03WQQ,away,9,DFL-OBJ-0028HW,David Otto,D. Otto,STZ
+DFL-MAT-J03WQQ,away,10,DFL-OBJ-0028LZ,Nikola Vasilj,N. Vasilj,TW
+DFL-MAT-J03WQQ,away,11,DFL-OBJ-002FZR,Etienne Amenyido,E. Amenyido,STL
+DFL-MAT-J03WQQ,away,12,DFL-OBJ-0028SU,Carlo Gregor Boukhalfa,Carlo Boukhalfa,
+DFL-MAT-J03WQQ,away,13,DFL-OBJ-002GND,Marcel Beifus,M. Beifus,
+DFL-MAT-J03WQQ,away,14,DFL-OBJ-002GNL,Eric Anders Smith,Eric Smith,IVZ
+DFL-MAT-J03WQQ,away,15,DFL-OBJ-002GIY,Afeez Aremu Olalekan,Afeez Aremu,DMZ
+DFL-MAT-J03WQQ,away,16,DFL-OBJ-002GMV,Igor Matanović,I. Matanović,ORM
+DFL-MAT-J03WQQ,away,17,DFL-OBJ-002GN4,Adam Dźwigała,A. Dźwigała,IVR
+DFL-MAT-J03WQQ,away,18,DFL-OBJ-J01HCH,Connor Isaac Metcalfe,Connor Metcalfe,ORM
+DFL-MAT-J03WQQ,away,19,DFL-OBJ-J01PRP,Betim Fazliji,B. Fazliji,IVL
+DFL-MAT-J03WR9,away,0,DFL-OBJ-0025YM,Mike Wunderlich,M. Wunderlich,ZO
+DFL-MAT-J03WR9,away,1,DFL-OBJ-00003W,Andreas Luthe,A. Luthe,TW
+DFL-MAT-J03WR9,away,2,DFL-OBJ-0000F9,Kevin Kraus,K. Kraus,IVL
+DFL-MAT-J03WR9,away,3,DFL-OBJ-00017G,Philipp Klement,P. Klement,ZO
+DFL-MAT-J03WR9,away,4,DFL-OBJ-0028PO,Ben Zolinski,B. Zolinski,
+DFL-MAT-J03WR9,away,5,DFL-OBJ-0000YE,Terrence Anthony Boyd,Terrence Boyd,STZ
+DFL-MAT-J03WR9,away,6,DFL-OBJ-00021G,Erik Durm,E. Durm,RV
+DFL-MAT-J03WR9,away,7,DFL-OBJ-00265G,Kenny Prince Nebil Hussein Redondo,Kenny Prince Redondo,OLM
+DFL-MAT-J03WR9,away,8,DFL-OBJ-0001ZY,Jean Zimmer,J. Zimmer,ORM
+DFL-MAT-J03WR9,away,9,DFL-OBJ-0002DT,Marlon Maurice Ritter,Marlon Ritter,DMR
+DFL-MAT-J03WR9,away,10,DFL-OBJ-002G9B,Avdo Spahic,A. Spahic,
+DFL-MAT-J03WR9,away,11,DFL-OBJ-00265D,Philipp Maximilian Hercher,Philipp Hercher,
+DFL-MAT-J03WR9,away,12,DFL-OBJ-0026MI,Dominik Friedrich Schad,Dominik Schad,LV
+DFL-MAT-J03WR9,away,13,DFL-OBJ-0026WW,Robin Bormuth,R. Bormuth,IVR
+DFL-MAT-J03WR9,away,14,DFL-OBJ-0028GO,Hikmet Çiftçi,H. Çiftçi,DML
+DFL-MAT-J03WR9,away,15,DFL-OBJ-002GEO,Lars Bünning,L. Bünning,
+DFL-MAT-J03WR9,away,16,DFL-OBJ-002GPN,Boris Tomiak,B. Tomiak,IVL
+DFL-MAT-J03WR9,away,17,DFL-OBJ-0028G2,Aaron Opoku-Tiawiah,Aaron Opoku,ORM
+DFL-MAT-J03WR9,away,18,DFL-OBJ-002G0F,Daniel Patrick Hanslik,Daniel Hanslik,OLM
+DFL-MAT-J03WR9,away,19,DFL-OBJ-002GPI,Lex-Tyger Lobinger,L. Lobinger,STZ
+DFL-MAT-J03WR9,home,0,DFL-OBJ-00005H,Adam Bodzek,A. Bodzek,
+DFL-MAT-J03WR9,home,1,DFL-OBJ-00008K,Rouwen Hennings,R. Hennings,STL
+DFL-MAT-J03WR9,home,2,DFL-OBJ-000170,Raphael Wolf,R. Wolf,
+DFL-MAT-J03WR9,home,3,DFL-OBJ-0000NZ,Matthias Jürgen Zimmermann,Matthias Zimmermann,RV
+DFL-MAT-J03WR9,home,4,DFL-OBJ-00006V,André Hoffmann,A. Hoffmann,
+DFL-MAT-J03WR9,home,5,DFL-OBJ-0000F8,Felix Klaus,F. Klaus,ORM
+DFL-MAT-J03WR9,home,6,DFL-OBJ-J0130T,Jorrit Petrus Carolina Hendrix,Jorrit Hendrix,DML
+DFL-MAT-J03WR9,home,7,DFL-OBJ-00028V,Marcel Sobottka,M. Sobottka,DMR
+DFL-MAT-J03WR9,home,8,DFL-OBJ-002FXT,Dawid Igor Kownacki,Dawid Kownacki,STR
+DFL-MAT-J03WR9,home,9,DFL-OBJ-0026RH,Emmanuel Iyoha,E. Iyoha,OLM
+DFL-MAT-J03WR9,home,10,DFL-OBJ-0028FW,Florian Kastenmeier,F. Kastenmeier,TW
+DFL-MAT-J03WR9,home,11,DFL-OBJ-002G5J,Shinta Karl Appelkamp,Shinta Appelkamp,OLM
+DFL-MAT-J03WR9,home,12,DFL-OBJ-J01CVM,Marcel Mansfeld,M. Mansfeld,STR
+DFL-MAT-J03WR9,home,13,DFL-OBJ-002GMO,Tim Christopher Oberdorf,Tim Oberdorf,IVR
+DFL-MAT-J03WR9,home,14,DFL-OBJ-002GM1,Kristoffer Paul Peterson,Kristoffer Peterson,ORM
+DFL-MAT-J03WR9,home,15,DFL-OBJ-002GM9,Christoph Klarer,C. Klarer,IVL
+DFL-MAT-J03WR9,home,16,DFL-OBJ-J01KJ5,Michal Karbownik,M. Karbownik,LV
+DFL-MAT-J03WR9,home,17,DFL-OBJ-J01L1F,Kwadwo Kyeremeh Baah,Kwadwo Baah,
+DFL-MAT-J03WR9,home,18,DFL-OBJ-J01NQ8,Elione Fernandes Neto,E. Fernandes Neto,ORM
+DFL-MAT-J03WR9,home,19,DFL-OBJ-J01OYT,Benjamin Böckle,B. Böckle,
