@@ -1,0 +1,10 @@
+variant,role,slope,se
+"baseline: Voronoi, GK in, all frames",Defender,-0.029,0.039
+"baseline: Voronoi, GK in, all frames",Midfielder,-0.067,0.027
+"baseline: Voronoi, GK in, all frames",Forward,-0.038,0.021
+"ours: Voronoi, GK out, in play",Defender,-0.255,0.081
+"ours: Voronoi, GK out, in play",Midfielder,-0.078,0.04
+"ours: Voronoi, GK out, in play",Forward,-0.089,0.037
+"ours: arrival-time, GK out, in play",Defender,-0.255,0.081
+"ours: arrival-time, GK out, in play",Midfielder,-0.078,0.04
+"ours: arrival-time, GK out, in play",Forward,-0.089,0.037
