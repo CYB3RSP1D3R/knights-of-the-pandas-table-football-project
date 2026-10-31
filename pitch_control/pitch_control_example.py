@@ -1,9 +1,11 @@
 """Pitch control videos of the DFL match J03WPY (Sportec open data, loaded with kloppy), one video per model.
 
 Examples:
-    python3 pitch_control_example.py                                  # 3 minutes from 6:00, the default models
-    python3 pitch_control_example.py --time 63:20 --duration 60       # 1 minute from 63:20 (second half)
-    python3 pitch_control_example.py --time 45+1:30 --models fs kde   # first-half stoppage time, two models
+    python3 -m pitch_control.pitch_control_example                                  # 3 minutes from 6:00
+    python3 -m pitch_control.pitch_control_example --time 63:20 --duration 60       # 1 minute from 63:20
+    python3 -m pitch_control.pitch_control_example --time 45+1:30 --models fs kde   # first-half stoppage time
+
+Run from the repository root.
 """
 import argparse
 import time
@@ -12,15 +14,15 @@ from pathlib import Path
 from kloppy import sportec
 from floodlight import XY, Pitch
 
-from pitch_control_models import (
-    velocities,
+from kinematics.kinematics import velocities
+from pitch_control.pitch_control_models import (
     voronoi_control,
     fernandez_bornn_control,
     fit_movement_model,
     kde_control,
     fujimura_sugihara_control
 )
-from pitch_control_video import pitch_control_video
+from pitch_control.pitch_control_video import pitch_control_video
 
 HALF_S = 45 * 60 # the match clock reads 45:00 at the second half's kick-off
 TITLES = {"voronoi": "Voronoi (Euclidean)", "manhattan": "Voronoi (Manhattan)", "fb": "Fernández & Bornn",

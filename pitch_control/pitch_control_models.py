@@ -4,18 +4,25 @@ Each *_control function evaluates, for every frame of a clip, the probability th
 of a grid over the pitch, and returns these masks as one (frames, grid, grid) array in [0, 1]: 1 = home, 0 = away,
 0.5 = even. Row 0 lies on pitch.ylim[0] and column 0 on pitch.xlim[0]. The models that use velocities compute them
 when home_v and away_v are not given; pass velocities(home) and velocities(away) to reuse them across models.
+
+Each *_areas function splits the pitch between the players instead: it returns the area (m²) that every player owns
+in every frame, as one (frames, home.N + away.N) array (home players first, in xID order; NaN for players off the
+pitch). Its grid points are the centres of grid × grid equal cells, so the areas of a frame sum to the pitch area.
 """
+from collections.abc import Sequence
+from functools import lru_cache
+
 import numpy as np
 from numpy.typing import NDArray
 from scipy.ndimage import gaussian_filter, map_coordinates, median_filter
 from scipy.spatial.distance import cdist
 from scipy.special import expit
 from floodlight import XY, Pitch
-from floodlight.transforms.filter import savgol_lowpass
+
+from kinematics.kinematics import velocities
 
 GRID = 300 # grid points per side; the smooth models look the same at 150 and run 4 times faster
 TIE_M = 1e-6 # distances closer than this (m) count as equal; they differ only by rounding
-POSITION_WINDOW, VELOCITY_WINDOW, SAVGOL_ORDER = 25, 25, 3 # double Savitzky-Golay, as in kinematics()
 
 FB_LOOKAHEAD_S = 0.5 # Fernández & Bornn centre a player's influence where he will be 0.5 s later
 FB_MAX_SPEED = 13.0 # m/s; the speed at which the influence would collapse into a line
@@ -29,18 +36,32 @@ TABLE_REACH_M = 130.0 # the Fujimura & Sugihara table covers the pitch diagonal 
 ARRIVAL_TOL_M = 0.001 # arrival times are searched until the point is this close (m) to being reached
 
 
-def velocities(xy: XY) -> NDArray[np.float64]:
-    """(frames, players, 2) velocities in m/s, smoothed twice: the velocity of the smoothed trajectory (slope of a
-    local cubic over POSITION_WINDOW frames), then that velocity smoothed (local cubic over VELOCITY_WINDOW frames)."""
-    vel = savgol_lowpass(xy, POSITION_WINDOW, SAVGOL_ORDER, deriv=1, delta=1 / xy.framerate, remove_short_seqs=True)
-    vel = savgol_lowpass(vel, VELOCITY_WINDOW, SAVGOL_ORDER, remove_short_seqs=True)
-    return vel.xy.reshape(len(xy), -1, 2)
-
-
-def _cells(pitch: Pitch, grid: int) -> NDArray[np.float64]:
-    """(grid * grid, 2) grid points over the pitch, row by row from pitch.ylim[0]."""
-    x, y = np.meshgrid(np.linspace(*pitch.xlim, grid), np.linspace(*pitch.ylim, grid))
+def _cells(pitch: Pitch, grid: int, centres: bool = False) -> NDArray[np.float64]:
+    """(grid * grid, 2) grid points over the pitch, row by row from pitch.ylim[0]: from line to line, or with
+    `centres` the centres of grid × grid equal cells (each standing for the same area)."""
+    def axis(lim: tuple[float, float]) -> NDArray[np.float64]:
+        half_cell = (lim[1] - lim[0]) / (2 * grid) if centres else 0.0
+        return np.linspace(lim[0] + half_cell, lim[1] - half_cell, grid)
+    x, y = np.meshgrid(axis(pitch.xlim), axis(pitch.ylim))
     return np.column_stack([x.ravel(), y.ravel()])
+
+
+def _areas(owner: NDArray[np.int64], on_pitch: NDArray[np.bool_], pitch: Pitch) -> NDArray[np.float64]:
+    """(players,) area in m² of the cells each player owns; `owner` indexes the players on the pitch."""
+    cell_area = np.ptp(pitch.xlim) * np.ptp(pitch.ylim) / owner.size
+    areas = np.full(len(on_pitch), np.nan)
+    areas[on_pitch] = np.bincount(owner, minlength=on_pitch.sum()) * cell_area
+    return areas
+
+
+def _both(home: XY, away: XY, f: int, home_v: NDArray[np.float64] | None = None,
+          away_v: NDArray[np.float64] | None = None) -> tuple[NDArray, NDArray, NDArray[np.bool_]]:
+    """Positions and velocities of the players of both teams on the pitch at frame f (home first), and which of
+    all home.N + away.N players they are."""
+    pos = np.vstack([home.xy[f].reshape(-1, 2), away.xy[f].reshape(-1, 2)])
+    on_pitch = ~np.isnan(pos).any(axis=1)
+    vel = [np.zeros((xy.N, 2)) if v is None else np.nan_to_num(v[f]) for xy, v in ((home, home_v), (away, away_v))]
+    return pos[on_pitch], np.vstack(vel)[on_pitch], on_pitch
 
 
 def _team(
@@ -74,7 +95,7 @@ def voronoi_control(
     home: XY,
     away: XY,
     pitch: Pitch,
-    frames: range,
+    frames: Sequence[int],
     grid: int = GRID,
     p: float = 2.0
 ) -> NDArray[np.float32]:
@@ -92,12 +113,31 @@ def voronoi_control(
     return control
 
 
+def voronoi_areas(
+    home: XY,
+    away: XY,
+    pitch: Pitch,
+    frames: Sequence[int],
+    grid: int = GRID,
+    p: float = 2.0
+) -> NDArray[np.float64]:
+    """Area of each player's Voronoi cell under the Minkowski distance of order p, as in voronoi_control: the cells
+    to which he is the nearest player (a cell at equal distance goes to the first of them)."""
+    cells = _cells(pitch, grid, centres=True)
+    areas = np.full((len(frames), home.N + away.N), np.nan)
+    for i, f in enumerate(frames):
+        pos, _, on_pitch = _both(home, away, f)
+        if len(pos):
+            areas[i] = _areas(cdist(pos, cells, metric="minkowski", p=p).argmin(axis=0), on_pitch, pitch)
+    return areas
+
+
 def fernandez_bornn_control(
     home: XY,
     away: XY,
     ball: XY,
     pitch: Pitch,
-    frames: range, grid: int = GRID,
+    frames: Sequence[int], grid: int = GRID,
     home_v: NDArray[np.float64] | None = None,
     away_v: NDArray[np.float64] | None = None
 ) -> NDArray[np.float32]:
@@ -171,7 +211,7 @@ def fit_movement_model(xys: list[XY], horizons_s: tuple[float, ...] = (1, 2, 3, 
     return dict(speed_edges=np.asarray(speed_edges, float), tables=tables)
 
 
-def kde_control(home: XY, away: XY, pitch: Pitch, frames: range, model: dict, grid: int = GRID,
+def kde_control(home: XY, away: XY, pitch: Pitch, frames: Sequence[int], model: dict, grid: int = GRID,
                 home_v: NDArray[np.float64] | None = None, away_v: NDArray[np.float64] | None = None,
                 min_density: float = 1e-4) -> NDArray[np.float32]:
     """Control under a movement model from fit_movement_model. At the shortest horizon at which a player is likely to
@@ -214,21 +254,44 @@ def _fs_arrival_time(ahead: NDArray[np.float64], side: NDArray[np.float64], spee
                      radius: float, t_max: float) -> NDArray[np.float64]:
     """Earliest time at which a Fujimura & Sugihara player running at `speed` along +x gets within `radius` of
     (ahead, side) (arrays that broadcast). At time t he can be anywhere in the disc centred A·speed ahead with radius
-    vmax·(t - A), A = (1 - exp(-αt)) / α. The distance from a point to that disc shrinks by at most vmax per second,
-    so stepping t by (distance - radius) / vmax never passes the first arrival, even where a fast player passes a
-    point and leaves it behind."""
+    vmax·(t - A), A = (1 - exp(-αt)) / α (A = 0 for an infinite α: he runs at vmax at once). The distance from a
+    point to that disc shrinks by at most vmax per second, so stepping t by (distance - radius) / vmax never passes
+    the first arrival, even where a fast player passes a point and leaves it behind."""
     shape = np.broadcast(ahead, side).shape
     ahead, side = (np.broadcast_to(a, shape).ravel() for a in (ahead, side))
     t, todo = np.zeros(ahead.size), np.arange(ahead.size)
     while todo.size:
-        a = -np.expm1(-alpha * t[todo]) / alpha
+        a = np.zeros(todo.size) if np.isinf(alpha) else -np.expm1(-alpha * t[todo]) / alpha
         gap = np.hypot(ahead[todo] - a * speed, side[todo]) - vmax * (t[todo] - a) - radius # still to go (m)
         t[todo] += np.maximum(gap, 0) / vmax
         todo = todo[(gap > ARRIVAL_TOL_M) & (t[todo] < t_max)]
     return np.minimum(t, t_max).reshape(shape)
 
 
-def fujimura_sugihara_control(home: XY, away: XY, pitch: Pitch, frames: range, grid: int = GRID,
+@lru_cache(maxsize=8)
+def _fs_table(vmax: float, a_max: float, reaction_s: float, control_radius_m: float,
+              t_max: float) -> NDArray[np.float64]:
+    """(speeds, ahead, side) arrival times in s in the player's frame for every speed, computed once per parameter
+    set (about 0.5 s). During reaction_s the player keeps his velocity."""
+    alpha = a_max / vmax # 1/s; k/m in the equation of fujimura_sugihara_control
+    speeds = np.arange(0, vmax + TABLE_SPEED_STEP / 2, TABLE_SPEED_STEP)
+    ahead = np.arange(-TABLE_REACH_M, TABLE_REACH_M + TABLE_M / 2, TABLE_M)
+    side = np.arange(0, TABLE_REACH_M + TABLE_M / 2, TABLE_M)
+    return np.stack([reaction_s + _fs_arrival_time(ahead[:, None] - reaction_s * s, side, s, vmax, alpha,
+                                                   control_radius_m, t_max)
+                     for s in speeds])
+
+
+def _fs_arrival(table: NDArray[np.float64], cells: NDArray[np.float64], players: NDArray[np.float64],
+                vel: NDArray[np.float64], vmax: float) -> NDArray[np.float64]:
+    """(cells, players) time at which each player reaches each cell."""
+    a, d, speed = _player_frame(cells[:, None] - players, vel)
+    coords = (np.broadcast_to(np.minimum(speed, vmax) / TABLE_SPEED_STEP, a.shape), (a + TABLE_REACH_M) / TABLE_M,
+              d / TABLE_M)
+    return map_coordinates(table, [c.ravel() for c in coords], order=1, mode="nearest").reshape(a.shape)
+
+
+def fujimura_sugihara_control(home: XY, away: XY, pitch: Pitch, frames: Sequence[int], grid: int = GRID,
                               home_v: NDArray[np.float64] | None = None, away_v: NDArray[np.float64] | None = None,
                               vmax: float = 9.0, a_max: float = 5.5, sigma_s: float = 0.45, reaction_s: float = 0.0,
                               control_radius_m: float = 0.5, t_max: float = 10.0) -> NDArray[np.float32]:
@@ -237,7 +300,8 @@ def fujimura_sugihara_control(home: XY, away: XY, pitch: Pitch, frames: range, g
     every cell; Spearman's logistic uncertainty of the arrival time (standard deviation sigma_s) turns the home and
     away team's earliest arrivals into the probability that home is there first. During reaction_s a player keeps
     his velocity. A cell counts as reached within control_radius_m (a leg's reach): as a point mass, a player
-    sprinting at 9 m/s needs over 2 s to touch a spot 10 cm beside his line 1 m ahead.
+    sprinting at 9 m/s needs over 2 s to touch a spot 10 cm beside his line 1 m ahead. With a_max = np.inf a player
+    runs at vmax at once after reaction_s: Spearman's constant-speed model.
 
     Fujimura & Sugihara (2005), Geometric analysis and quantitative evaluation of sport teamwork, Systems and
     Computers in Japan. https://doi.org/10.1002/scj.20254
@@ -246,25 +310,29 @@ def fujimura_sugihara_control(home: XY, away: XY, pitch: Pitch, frames: range, g
     home_v = velocities(home) if home_v is None else home_v
     away_v = velocities(away) if away_v is None else away_v
     cells = _cells(pitch, grid)
-
-    # Arrival times in the player's frame for every speed, computed once (about 0.5 s)
-    alpha = a_max / vmax # 1/s; k/m in the equation above
-    speeds = np.arange(0, vmax + TABLE_SPEED_STEP / 2, TABLE_SPEED_STEP)
-    ahead = np.arange(-TABLE_REACH_M, TABLE_REACH_M + TABLE_M / 2, TABLE_M)
-    side = np.arange(0, TABLE_REACH_M + TABLE_M / 2, TABLE_M)
-    table = np.stack([reaction_s + _fs_arrival_time(ahead[:, None] - reaction_s * s, side, s, vmax, alpha,
-                                                    control_radius_m, t_max)
-                      for s in speeds]) # (speeds, ahead, side) arrival time in s
-
-    def arrival(players: NDArray[np.float64], vel: NDArray[np.float64]) -> NDArray[np.float64]:
-        """(cells,) time at which the team's first player reaches each cell."""
-        a, d, speed = _player_frame(cells[:, None] - players, vel)
-        coords = (np.broadcast_to(np.minimum(speed, vmax) / TABLE_SPEED_STEP, a.shape), (a + TABLE_REACH_M) / TABLE_M,
-                  d / TABLE_M)
-        return map_coordinates(table, [c.ravel() for c in coords], order=1, mode="nearest").reshape(a.shape).min(axis=1)
+    table = _fs_table(vmax, a_max, reaction_s, control_radius_m, t_max)
 
     control = np.empty((len(frames), grid, grid), np.float32)
     for i, f in enumerate(frames):
-        t_home, t_away = arrival(*_team(home, f, home_v)), arrival(*_team(away, f, away_v))
+        t_home, t_away = (_fs_arrival(table, cells, *_team(xy, f, v), vmax).min(axis=1)
+                          for xy, v in ((home, home_v), (away, away_v)))
         control[i] = expit((t_away - t_home) * np.pi / (np.sqrt(3) * sigma_s)).reshape(grid, grid)
     return control
+
+
+def fujimura_sugihara_areas(home: XY, away: XY, pitch: Pitch, frames: Sequence[int], grid: int = GRID,
+                            home_v: NDArray[np.float64] | None = None, away_v: NDArray[np.float64] | None = None,
+                            vmax: float = 9.0, a_max: float = 5.5, reaction_s: float = 0.0,
+                            control_radius_m: float = 0.5, t_max: float = 10.0) -> NDArray[np.float64]:
+    """Area each player reaches first under the motion model of fujimura_sugihara_control (same parameters; a cell
+    that two players reach at the same time goes to the first of them)."""
+    home_v = velocities(home) if home_v is None else home_v
+    away_v = velocities(away) if away_v is None else away_v
+    cells = _cells(pitch, grid, centres=True)
+    table = _fs_table(vmax, a_max, reaction_s, control_radius_m, t_max)
+    areas = np.full((len(frames), home.N + away.N), np.nan)
+    for i, f in enumerate(frames):
+        pos, vel, on_pitch = _both(home, away, f, home_v, away_v)
+        if len(pos):
+            areas[i] = _areas(_fs_arrival(table, cells, pos, vel, vmax).argmin(axis=1), on_pitch, pitch)
+    return areas
