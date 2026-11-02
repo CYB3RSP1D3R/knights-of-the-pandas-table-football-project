@@ -17,6 +17,7 @@ qa: one row per half and side: tracked player-frames, those blanked by the clean
 passes: with the config's pass_test, one row per pass and cross (preprocessing.passes.passes) with
     each variant's control of its end point for the passing team (control_<variant>).
 """
+
 import hashlib
 import time
 from dataclasses import dataclass, field, replace
@@ -139,7 +140,7 @@ BASELINE = MatchConfig(  # the published baseline: goalkeepers in, all frames, 2
     smoothing=Smoothing("gradient", GRADIENT_WINDOW, order=GRADIENT_ORDER),
     roles=dict(BASELINE_ROLES),
     variants={
-        "voronoi": Variant("voronoi", goalkeepers=True, in_play_only=False, sample_s=10, min_players=8, cell_m=2.0),
+        "voronoi": Variant("voronoi", goalkeepers=True, in_play_only=False, sample_s=10, min_players=8, cell_m=2.0)
     },
 )
 MODEL = MatchConfig(  # the model: goalkeepers in, ball in play, 1 m cells every second
@@ -149,11 +150,7 @@ MODEL = MatchConfig(  # the model: goalkeepers in, ball in play, 1 m cells every
     variants={
         "voronoi": Variant("voronoi", goalkeepers=True, in_play_only=True, sample_s=1),
         "higgins": Variant(
-            "higgins",
-            goalkeepers=True,
-            in_play_only=True,
-            sample_s=1,
-            params=dict(vmax=7.5, reaction_s=0.3, t0_s=0.5),
+            "higgins", goalkeepers=True, in_play_only=True, sample_s=1, params=dict(vmax=7.5, reaction_s=0.3, t0_s=0.5)
         ),
     },
     pass_test=True,
@@ -361,7 +358,7 @@ def _snapshots(
     rows = pd.DataFrame(
         {
             "frame": frames,
-            "home_share": np.nansum(areas[:, :home.N], axis=1) / np.nansum(areas, axis=1),
+            "home_share": np.nansum(areas[:, : home.N], axis=1) / np.nansum(areas, axis=1),
             "players_home": tracked["Home"][frames],
             "players_away": tracked["Away"][frames],
         }
@@ -392,20 +389,17 @@ def _minute_areas(
             "share": (areas / team_area).ravel(),
         }
     )
-    means = long.dropna(subset=["area"]).groupby(["minute", "side", "xID"]).agg(
-        area=("area", "mean"), share=("share", "mean"), snapshots=("area", "size")
+    means = (
+        long.dropna(subset=["area"])
+        .groupby(["minute", "side", "xID"])
+        .agg(area=("area", "mean"), share=("share", "mean"), snapshots=("area", "size"))
     )
     means.columns = [f"area_{name}", f"team_share_{name}", f"snapshots_{name}"]
     return means.reset_index()
 
 
 def _pass_control(
-    variant: Variant,
-    xy: dict[str, XY],
-    vel: dict[str, NDArray],
-    ball: XY,
-    movement: dict | None,
-    table: pd.DataFrame,
+    variant: Variant, xy: dict[str, XY], vel: dict[str, NDArray], ball: XY, movement: dict | None, table: pd.DataFrame
 ) -> NDArray[np.float64]:
     """The passing team's control of the end point of every pass of `table` in its frame."""
     home = control_at(

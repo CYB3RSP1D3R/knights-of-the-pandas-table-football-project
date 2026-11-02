@@ -11,6 +11,9 @@ pyarrow>=15.0.0 # parquet cache of the per-match tables
 # Tests
 pytest>=8.0.0
 
+# Formatting (settings in pyproject.toml); pinned, as black's output changes between yearly versions
+black[jupyter]==24.1.0
+
 # Jupyter Notebooks packages
 jupyterlab>=4.0.0
 notebook>=7.0.0

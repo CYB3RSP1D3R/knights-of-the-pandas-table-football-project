@@ -4,6 +4,7 @@ The original model notebook's two checks of the arrival-time model (zero velocit
 gains cells ahead and loses cells behind), the areas of every model sum to the pitch, and swapping home and away
 gives 1 - control.
 """
+
 import numpy as np
 import pytest
 from floodlight import XY, Pitch

@@ -7,6 +7,7 @@ smoothing of the positions, then finite differences). Window lengths and polynom
 All arrays are (frames, players, 2) or (frames, players), the players in the XY's column order
 (xID). Frames where a player is off the pitch, or in a stretch too short for the filter, are NaN.
 """
+
 import numpy as np
 from numpy.typing import NDArray
 from scipy.signal import savgol_filter
@@ -28,10 +29,7 @@ def _velocity_xy(xy: XY, position_window: int, velocity_window: int, order: int)
 
 
 def velocities(
-    xy: XY,
-    position_window: int = POSITION_WINDOW,
-    velocity_window: int = VELOCITY_WINDOW,
-    order: int = SAVGOL_ORDER,
+    xy: XY, position_window: int = POSITION_WINDOW, velocity_window: int = VELOCITY_WINDOW, order: int = SAVGOL_ORDER
 ) -> NDArray[np.float64]:
     """(frames, players, 2) velocities in m/s, smoothed twice: the velocity of the smoothed trajectory (slope of a local
     cubic over `position_window` frames), then that velocity smoothed (local cubic over `velocity_window` frames)."""
@@ -40,10 +38,7 @@ def velocities(
 
 
 def kinematics(
-    xy: XY,
-    position_window: int = POSITION_WINDOW,
-    velocity_window: int = VELOCITY_WINDOW,
-    order: int = SAVGOL_ORDER,
+    xy: XY, position_window: int = POSITION_WINDOW, velocity_window: int = VELOCITY_WINDOW, order: int = SAVGOL_ORDER
 ) -> tuple[NDArray[np.float64], NDArray[np.float64]]:
     """(frames, players, 2) velocities in m/s (as velocities() gives them) and accelerations in
     m/s²: the slope of a local polynomial over `velocity_window` frames of the velocity."""
@@ -54,10 +49,7 @@ def kinematics(
 
 
 def gradient_kinematics(
-    xy: XY,
-    window: int = GRADIENT_WINDOW,
-    order: int = GRADIENT_ORDER,
-    trim: bool = True,
+    xy: XY, window: int = GRADIENT_WINDOW, order: int = GRADIENT_ORDER, trim: bool = True
 ) -> tuple[NDArray[np.float64], NDArray[np.float64]]:
     """(frames, players, 2) velocities (m/s) and accelerations (m/s²) of the baseline: in every stretch
     of consecutive tracked frames, x and y are smoothed by a local polynomial over `window` frames and
@@ -75,8 +67,8 @@ def gradient_kinematics(
             smooth = savgol_filter(pos[a:b, player], window, order, axis=0, mode="interp")
             v = np.gradient(smooth, dt, axis=0)
             keep = slice(edge, b - a - edge)
-            vel[a + edge:b - edge, player] = v[keep]
-            acc[a + edge:b - edge, player] = np.gradient(v, dt, axis=0)[keep]
+            vel[a + edge : b - edge, player] = v[keep]
+            acc[a + edge : b - edge, player] = np.gradient(v, dt, axis=0)[keep]
     return vel, acc
 
 

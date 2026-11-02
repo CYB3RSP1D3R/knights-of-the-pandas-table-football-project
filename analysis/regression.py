@@ -4,6 +4,7 @@ The estimates, standard errors and p-values follow statsmodels' OLS: conventiona
 n - rank degrees of freedom; cluster-robust covariance with the small-sample factor G/(G-1)·(n-1)/(n-rank) and normal
 p-values. Categorical columns enter as dummies of all levels but the first in sorted order, as in a formula C(column).
 """
+
 from dataclasses import dataclass
 
 import numpy as np
@@ -83,11 +84,7 @@ def ols(
 
 
 def leave_one_group_out(
-    df: pd.DataFrame,
-    y: str,
-    numeric: list[str] = (),
-    categorical: list[str] = (),
-    group: str = "match",
+    df: pd.DataFrame, y: str, numeric: list[str] = (), categorical: list[str] = (), group: str = "match"
 ) -> pd.DataFrame:
     """Fit on all groups but one and predict the one left out, for every group: its size, mean
     absolute error and root mean squared error."""

@@ -4,6 +4,7 @@ checked before comparing with it.
 The player-windows need the matches' XML files (skipped without them); the first run computes the baseline's tables,
 a few minutes, then they are cached.
 """
+
 from pathlib import Path
 
 import numpy as np

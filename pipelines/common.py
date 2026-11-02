@@ -1,4 +1,5 @@
 """Command-line arguments and output shared by the pipelines."""
+
 import argparse
 from pathlib import Path
 

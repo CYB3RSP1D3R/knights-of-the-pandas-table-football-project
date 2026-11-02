@@ -10,6 +10,7 @@ Examples (from the repository root):
     python3 -m pipelines.baseline
     python3 -m pipelines.baseline --sg-window 25 --sg-order 3 --out outputs/baseline_sg25
 """
+
 import argparse
 from dataclasses import replace
 from pathlib import Path
@@ -301,8 +302,7 @@ def figures(analysed: pd.DataFrame, teams: pd.DataFrame, held: pd.DataFrame, gap
     )
     mean_errors = held.groupby("Model", as_index=False)["MAE"].mean()
     plots.lomo_bars(
-        mean_errors.rename(columns={"Model": "model", "MAE": "mae"}),
-        path=out / "figure3_baseline_comparison.png",
+        mean_errors.rename(columns={"Model": "model", "MAE": "mae"}), path=out / "figure3_baseline_comparison.png"
     )
     plots.regression_scatter(
         gaps,

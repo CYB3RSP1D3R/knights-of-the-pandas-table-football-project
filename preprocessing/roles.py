@@ -1,4 +1,5 @@
 """Roles of the players, from the DFL playing position codes of the match information (floodlight's teamsheets)."""
+
 import pandas as pd
 from floodlight import Teamsheet
 
@@ -10,8 +11,7 @@ ROLES = {
     "TW": "Goalkeeper",
     **dict.fromkeys(["IVL", "IVR", "IVZ", "LV", "RV"], "Defender"),
     **dict.fromkeys(
-        ["DML", "DMR", "DMZ", "DLM", "DRM", "ZM", "LM", "RM", "HL", "HR", "OLM", "ORM", "ZO", "LA", "RA"],
-        "Midfielder",
+        ["DML", "DMR", "DMZ", "DLM", "DRM", "ZM", "LM", "RM", "HL", "HR", "OLM", "ORM", "ZO", "LA", "RA"], "Midfielder"
     ),
     **dict.fromkeys(["STL", "STR", "STZ", "HST"], "Forward"),
 }

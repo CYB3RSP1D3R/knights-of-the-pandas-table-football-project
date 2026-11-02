@@ -5,6 +5,7 @@ Stoppage time needs a rule per half, because its minutes carry the numbers of th
 "separate" gives it its own window ("45+", "90+"), "fold" adds it to the half's last regular window, and "exclude"
 drops it. The baseline excludes first-half stoppage time and keeps the second half's apart, as published.
 """
+
 import numpy as np
 import pandas as pd
 
@@ -46,10 +47,7 @@ def _state(score_diff: pd.Series) -> np.ndarray:
 
 
 def player_windows(
-    per_minute: pd.DataFrame,
-    length: int,
-    stoppage: dict[str, str] | None = None,
-    areas: tuple[str, ...] = (),
+    per_minute: pd.DataFrame, length: int, stoppage: dict[str, str] | None = None, areas: tuple[str, ...] = ()
 ) -> pd.DataFrame:
     """One row per player and window: load, distance, kinematic frames and minutes on the pitch summed; depth and score
     difference averaged over the frames tracked; for every variant of `areas` the player's mean area over its snapshots
@@ -87,10 +85,7 @@ def player_windows(
 
 
 def team_windows(
-    per_minute: pd.DataFrame,
-    length: int,
-    stoppage: dict[str, str] | None = None,
-    roles: tuple[str, ...] | None = None,
+    per_minute: pd.DataFrame, length: int, stoppage: dict[str, str] | None = None, roles: tuple[str, ...] | None = None
 ) -> pd.DataFrame:
     """One row per team and window, over the players of `roles` (all if None): load and minutes on
     the pitch summed, load per player-minute, depth and score difference averaged over tracked

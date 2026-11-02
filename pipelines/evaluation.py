@@ -18,6 +18,7 @@ final report has one row per model and goalkeeper setting.
 Example (from the repository root):
     python3 -m pipelines.evaluation
 """
+
 import argparse
 import time
 from dataclasses import replace
@@ -420,8 +421,10 @@ def scores(y: np.ndarray, x: np.ndarray, match: np.ndarray) -> dict:
 def calibration_curve(x: np.ndarray, y: np.ndarray) -> pd.DataFrame:
     """Mean control and completion rate in every bin of CONTROL_BINS holding at least 10 passes."""
     bins = np.clip(np.digitize(x, CONTROL_BINS[1:-1]), 0, len(CONTROL_BINS) - 2)
-    curve = pd.DataFrame({"bin": bins, "x": x, "y": y}).groupby("bin").agg(
-        predicted=("x", "mean"), observed=("y", "mean"), passes=("y", "size")
+    curve = (
+        pd.DataFrame({"bin": bins, "x": x, "y": y})
+        .groupby("bin")
+        .agg(predicted=("x", "mean"), observed=("y", "mean"), passes=("y", "size"))
     )
     curve = curve.reset_index()
     return curve[curve["passes"] >= 10]

@@ -42,7 +42,7 @@ def download_files(drive_folder_url: str, data_folder: PathLike, match: str | No
         if match is not None and match not in name:
             continue
         if name.lower().startswith(COPY_PREFIX):
-            name = name[len(COPY_PREFIX):]
+            name = name[len(COPY_PREFIX) :]
         path = os.path.join(data_folder, name)
         if os.path.exists(path):
             print(f"File {name} is already downloaded")

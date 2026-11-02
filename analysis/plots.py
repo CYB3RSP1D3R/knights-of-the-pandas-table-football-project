@@ -1,4 +1,5 @@
 """Figures of the pipelines. Every function saves a PNG at `path`, closes it and returns `path`."""
+
 from pathlib import Path
 
 import matplotlib.pyplot as plt
@@ -79,10 +80,7 @@ def lomo_bars(summary: pd.DataFrame, path: Path, title: str = "Baseline comparis
     for i, value in enumerate(summary["mae"]):
         ax.text(value + 0.005, i, f"{value:.3f}", va="center")
     ax.set(
-        title=title,
-        xlabel="Mean absolute error (percentage points)",
-        ylabel="",
-        xlim=(0, summary["mae"].max() * 1.18),
+        title=title, xlabel="Mean absolute error (percentage points)", ylabel="", xlim=(0, summary["mae"].max() * 1.18)
     )
     sns.reset_orig()
     return _save(fig, path)
@@ -92,14 +90,7 @@ def lomo_bars(summary: pd.DataFrame, path: Path, title: str = "Baseline comparis
 
 
 def role_panels(
-    df: pd.DataFrame,
-    x: str,
-    y: str,
-    xlabel: str,
-    ylabel: str,
-    title: str,
-    subtitle: str,
-    path: Path,
+    df: pd.DataFrame, x: str, y: str, xlabel: str, ylabel: str, title: str, subtitle: str, path: Path
 ) -> Path:
     """y against x, one panel per outfield role, coloured by match, with the regression line and its slope, R² and n."""
     roles = [role for role in ROLE_ORDER[1:] if role in set(df["role"])]
@@ -148,7 +139,7 @@ def scatter_panels(
 def grouped_bars(table: pd.DataFrame, ylabel: str, title: str, path: Path) -> Path:
     """Bars of a (groups × series) table, e.g. load per minute by role and score state."""
     fig, ax = plt.subplots(figsize=(8, 4.5))
-    colours = ["tab:red", "grey", "tab:green"][:table.shape[1]]
+    colours = ["tab:red", "grey", "tab:green"][: table.shape[1]]
     table.plot(kind="bar", ax=ax, color=colours, width=0.75)
     ax.set(ylabel=ylabel, xlabel="")
     ax.tick_params(axis="x", rotation=0)
@@ -230,11 +221,7 @@ def ladder(table: pd.DataFrame, xlabel: str, title: str, path: Path, subtitle: s
     directions = list(dict.fromkeys(table["direction"]))
     most_steps = table.groupby("direction").size().max()
     fig, axes = plt.subplots(
-        1,
-        len(directions),
-        figsize=(7.5 * len(directions), 1.2 + 0.42 * most_steps),
-        sharex=True,
-        squeeze=False,
+        1, len(directions), figsize=(7.5 * len(directions), 1.2 + 0.42 * most_steps), sharex=True, squeeze=False
     )
     for ax, direction in zip(axes[0], directions):
         steps = table[table["direction"] == direction].reset_index(drop=True)

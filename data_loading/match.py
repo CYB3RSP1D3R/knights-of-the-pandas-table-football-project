@@ -1,4 +1,5 @@
 """One match read with floodlight's DFL readers, downloaded first if its files are missing."""
+
 from typing import NamedTuple
 
 from floodlight import XY, Code, Events, Pitch, Teamsheet
@@ -9,6 +10,7 @@ from data_loading.util import DATA_FOLDER, DRIVE_FOLDER_URL, PathLike, download_
 
 class Match(NamedTuple):
     """Outputs of read_position_data_xml and read_event_data_xml; unpacks like the tuple they return."""
+
     positions: dict[str, dict[str, XY]]  # half -> "Home" / "Away" / "Ball" -> XY
     possession: dict[str, Code]  # half -> 1 = home, 2 = away
     ballstatus: dict[str, Code]  # half -> 1 = alive, 0 = dead

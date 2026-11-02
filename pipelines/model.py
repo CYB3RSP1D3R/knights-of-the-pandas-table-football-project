@@ -12,6 +12,7 @@ Examples (from the repository root):
     python3 -m pipelines.model --window 15
     python3 -m pipelines.model --position-window 13 --velocity-window 13 --order 2
 """
+
 import argparse
 from dataclasses import replace
 from pathlib import Path
@@ -515,10 +516,7 @@ def residual_audit(outfield: pd.DataFrame, out: Path) -> dict[str, pd.DataFrame]
 
 
 def sensitivity_table(
-    args: argparse.Namespace,
-    tables: dict[str, pd.DataFrame],
-    player_rows: pd.DataFrame,
-    stoppage: dict[str, str],
+    args: argparse.Namespace, tables: dict[str, pd.DataFrame], player_rows: pd.DataFrame, stoppage: dict[str, str]
 ) -> pd.DataFrame:
     """The final model's load coefficient under other analysis choices and goalkeeper setting."""
     window = args.window

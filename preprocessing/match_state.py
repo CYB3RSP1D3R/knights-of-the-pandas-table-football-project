@@ -1,4 +1,5 @@
 """Match clock, playing directions and score of a match read by data_loading.match.read_match."""
+
 import warnings
 
 import numpy as np
@@ -25,7 +26,7 @@ def match_minutes(half: str, frames: int, framerate: float) -> tuple[NDArray[np.
 
 
 def playing_direction(xy: XY, goalkeepers: list[int], pitch: Pitch) -> str:
-    """"lr" if the team defends the goal at pitch.xlim[0] in this half, else "rl": the side where
+    """ "lr" if the team defends the goal at pitch.xlim[0] in this half, else "rl": the side where
     its goalkeepers (xIDs) stand on average, or its whole team if they were not tracked."""
     keepers_tracked = goalkeepers and not np.isnan(xy.x[:, goalkeepers]).all()
     x = xy.x[:, goalkeepers] if keepers_tracked else xy.x
@@ -91,5 +92,5 @@ def score_difference(
     sign = {"Home": 1, "Away": -1}
     diff = np.full(frames, sum(goal_table.loc[before, "side"].map(sign)), dtype=int)
     for clock, side in zip(now["gameclock"], now["side"]):
-        diff[min(max(round(clock * framerate), 0), frames):] += sign[side]
+        diff[min(max(round(clock * framerate), 0), frames) :] += sign[side]
     return diff

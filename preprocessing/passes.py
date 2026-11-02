@@ -8,6 +8,7 @@ of a pass of a metre or two) do not count, so passes blocked at the foot are lef
 own end points (to_x, to_y) mostly repeat the start. Event times are moved to the tracking clock by the
 offset that brings the acting players closest to their events, as restore_trajectories estimates it.
 """
+
 import numpy as np
 import pandas as pd
 from numpy.typing import NDArray
@@ -123,9 +124,7 @@ class _Half:
             opponents = [
                 self.where[pid]
                 for pid in involved
-                if pid in self.where
-                and self.where[pid][0] != side
-                and not self.at_ball(self.where[pid], start)
+                if pid in self.where and self.where[pid][0] != side and not self.at_ball(self.where[pid], start)
             ]
             if opponents:
                 return opponents, self.frame[j] + round(END_TOLERANCE_S * self.rate), None
@@ -135,14 +134,14 @@ class _Half:
         """The first frame from MIN_FLIGHT_S after `start` to `stop` in which the ball comes within
         REACH_M of a target, and why there is none (never reached, or the ball went dead first)."""
         first, last = start + round(MIN_FLIGHT_S * self.rate), min(stop, self.frames - 1)
-        ball = self.ball[first:last + 1]
-        gaps = [np.hypot(*(ball - self.players[side][first:last + 1, x]).T) for side, x in targets]
+        ball = self.ball[first : last + 1]
+        gaps = [np.hypot(*(ball - self.players[side][first : last + 1, x]).T) for side, x in targets]
         reached = np.flatnonzero(np.fmin.reduce(gaps) <= REACH_M)  # fmin skips untracked frames
         if not len(reached):
             return -1, f"ball never within {REACH_M:g} m of the player"
 
         end = first + reached[0]
-        alive = self.alive[first:end + 1]  # a set piece's ball may come alive only after the kick
+        alive = self.alive[first : end + 1]  # a set piece's ball may come alive only after the kick
         if not alive[-1] or (alive[:-1] & ~alive[1:]).any():
             return -1, "ball dead before it was reached"
         return end, None
@@ -159,11 +158,7 @@ def _end_zone(end: NDArray, direction: str, pitch: Pitch) -> str:
 
 
 def passes(
-    teams: dict[str, XY],
-    ballstatus: NDArray,
-    events: dict[str, Events],
-    teamsheets: dict[str, Teamsheet],
-    pitch: Pitch,
+    teams: dict[str, XY], ballstatus: NDArray, events: dict[str, Events], teamsheets: dict[str, Teamsheet], pitch: Pitch
 ) -> pd.DataFrame:
     """One row per pass and cross of a half with an outcome. teams: the half's "Home", "Away" and "Ball" XY (cleaned,
     playing directions set); ballstatus: 1 where the ball is alive; events: the half's "Home" and "Away" Events.

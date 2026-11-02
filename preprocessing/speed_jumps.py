@@ -1,5 +1,6 @@
 """The baseline's cleaning: impossible steps are blanked and nothing else is changed (restore_trajectories
 in trajectory_restoring.py is the full cleaning). Positions outside the lines are kept."""
+
 import numpy as np
 from floodlight import XY
 
