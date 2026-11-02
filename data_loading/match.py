@@ -9,12 +9,12 @@ from data_loading.util import DATA_FOLDER, DRIVE_FOLDER_URL, PathLike, download_
 
 class Match(NamedTuple):
     """Outputs of read_position_data_xml and read_event_data_xml; unpacks like the tuple they return."""
-    positions: dict[str, dict[str, XY]] # half -> "Home" / "Away" / "Ball" -> XY
-    possession: dict[str, Code] # half -> 1 = home, 2 = away
-    ballstatus: dict[str, Code] # half -> 1 = alive, 0 = dead
-    teamsheets: dict[str, Teamsheet] # "Home" / "Away", with the xID of each player's XY columns
+    positions: dict[str, dict[str, XY]]  # half -> "Home" / "Away" / "Ball" -> XY
+    possession: dict[str, Code]  # half -> 1 = home, 2 = away
+    ballstatus: dict[str, Code]  # half -> 1 = alive, 0 = dead
+    teamsheets: dict[str, Teamsheet]  # "Home" / "Away", with the xID of each player's XY columns
     pitch: Pitch
-    events: dict[str, dict[str, Events]] # half -> "Home" / "Away" -> Events
+    events: dict[str, dict[str, Events]]  # half -> "Home" / "Away" -> Events
 
 
 def read_match(match: str, data_folder: PathLike = DATA_FOLDER, download: bool = True) -> Match:

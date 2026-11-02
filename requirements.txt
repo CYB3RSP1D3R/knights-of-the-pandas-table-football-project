@@ -1,12 +1,15 @@
 # Data processing packages
 floodlight==1.2.0
-kloppy==3.19.1
 numpy>=2.1.0
 matplotlib>=3.11.2
 pandas==2.2.3
 scipy>=1.14.0
 gdown>=6.4.2
 seaborn>=0.13.2
+pyarrow>=15.0.0 # parquet cache of the per-match tables
+
+# Tests
+pytest>=8.0.0
 
 # Jupyter Notebooks packages
 jupyterlab>=4.0.0

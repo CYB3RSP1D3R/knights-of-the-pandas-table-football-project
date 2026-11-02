@@ -1,0 +1,72 @@
+"""One entry point for the project's pipelines. Run from the repository root:
+
+    python3 main.py download             # the matches' XML files from the team's Drive folder -> data_matches/
+    python3 main.py tables               # every per-match table the pipelines use (slow, cached)
+    python3 main.py baseline             # the baseline                           -> outputs/baseline/
+    python3 main.py model --window 15    # the model                              -> outputs/model/
+    python3 main.py comparison           # the model against the baseline         -> outputs/comparison/
+    python3 main.py evaluation           # the pitch-control models evaluated     -> outputs/evaluation/
+    python3 main.py all                  # download, then the four pipelines, in this order
+
+Every command has the options of its module (python3 main.py model --help); the modules also run on their own,
+e.g. python3 -m pipelines.model.
+"""
+import argparse
+import sys
+
+from data_loading.load_full_dataset import extract_full_dataset
+from data_loading.util import DATA_FOLDER, DRIVE_FOLDER_URL
+from pipelines import baseline, comparison, evaluation, model
+from pipelines.common import add_data_arguments, matches
+from pipelines.match_tables import load_tables, sanity_report
+
+PIPELINES = {"baseline": baseline, "model": model, "comparison": comparison, "evaluation": evaluation}
+
+
+def _shared_argv(args: argparse.Namespace) -> list[str]:
+    argv = ["--data-folder", str(args.data_folder), "--cache", str(args.cache)]
+    argv += ["--matches", *args.matches] if args.matches else []
+    return argv + (["--overwrite"] if args.overwrite else [])
+
+
+def _module_args(module, argv: list[str]) -> argparse.Namespace:
+    parser = argparse.ArgumentParser()
+    module.add_arguments(parser)
+    return parser.parse_args(argv)
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    commands = parser.add_subparsers(dest="command", required=True)
+    download = commands.add_parser("download", help="download the matches' XML files")
+    download.add_argument("-o", "--output-dir", default=DATA_FOLDER, help=f"(default {DATA_FOLDER})")
+    add_data_arguments(commands.add_parser("tables", help="compute every per-match table the pipelines use"))
+    for name, module in PIPELINES.items():
+        command = commands.add_parser(
+            name,
+            help=module.__doc__.splitlines()[0],
+            description=module.__doc__,
+            formatter_class=argparse.RawDescriptionHelpFormatter,
+        )
+        module.add_arguments(command)
+    add_data_arguments(commands.add_parser("all", help="download, then run the four pipelines"))
+    args = parser.parse_args()
+
+    if args.command == "download":
+        extract_full_dataset(DRIVE_FOLDER_URL, args.output_dir)
+    elif args.command == "tables":
+        found = matches(args)
+        for config in evaluation.CONFIGS:
+            tables = load_tables(found, config, args.data_folder, args.cache, args.overwrite)
+            print(f"\n########## {config.name} ##########\n{sanity_report(tables)}", flush=True)
+    elif args.command == "all":
+        extract_full_dataset(DRIVE_FOLDER_URL, args.data_folder)
+        for name, module in PIPELINES.items():  # --overwrite recomputes each table once, for the first that needs it
+            print(f"\n########## {name} ##########", flush=True)
+            module.run(_module_args(module, _shared_argv(args)))
+    else:
+        PIPELINES[args.command].run(args)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

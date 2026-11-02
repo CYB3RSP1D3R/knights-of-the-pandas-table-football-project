@@ -3,10 +3,10 @@ import re
 
 import gdown
 
-DRIVE_FOLDER_URL = "https://drive.google.com/drive/folders/1eXoKkYhfr1de2nLGrvAXKmycJ2Cb1Hga" # the team's six matches
-DATA_FOLDER = "data_matches" # default local folder for the downloaded XML files
-KINDS = ("matchinformation", "positions_raw", "events_raw") # the three DFL files of a match
-COPY_PREFIX = "copy of " # Drive names shared copies "Copy of <name>"
+DRIVE_FOLDER_URL = "https://drive.google.com/drive/folders/1eXoKkYhfr1de2nLGrvAXKmycJ2Cb1Hga"  # the team's six matches
+DATA_FOLDER = "data_matches"  # default local folder for the downloaded XML files
+KINDS = ("matchinformation", "positions_raw", "events_raw")  # the three DFL files of a match
+COPY_PREFIX = "copy of "  # Drive names shared copies "Copy of <name>"
 PathLike = str | os.PathLike
 
 
@@ -37,7 +37,7 @@ def download_files(drive_folder_url: str, data_folder: PathLike, match: str | No
     os.makedirs(data_folder, exist_ok=True)
     paths = []
     for file in gdown.download_folder(drive_folder_url, skip_download=True, quiet=True):
-        assert not isinstance(file, str) # skip_download lists the files instead of saving them
+        assert not isinstance(file, str)  # skip_download lists the files instead of saving them
         name = os.path.basename(file.path)
         if match is not None and match not in name:
             continue
