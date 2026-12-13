@@ -203,4 +203,5 @@ python3 -m pitch_control.pitch_control_example --match J03WPY --time 6:00
 | `pipelines/` | the per-match tables (`match_tables.py`), then the baseline, the model, the comparison and the evaluation |
 | `tests/` | checks of the pitch-control models, and of the baseline against its published tables |
 | `outputs/` | one folder per pipeline, `cache/` (git-ignored) and `baseline_published/` (the baseline's published tables) |
+| `archived_experiments/` | finished exploration notebooks, kept with their outputs; `pitch_control_forecast/` holds the control-forecasting ones (each moves to the repository root in its first code cell) |
 | `Model outputs/` | outputs of the team's original model notebook, for reference (not used by the code) |
