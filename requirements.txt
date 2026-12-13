@@ -7,6 +7,12 @@ scipy>=1.14.0
 gdown>=6.4.2
 seaborn>=0.13.2
 pyarrow>=15.0.0 # parquet cache of the per-match tables
+statsmodels>=0.14.4 # ARMA models of the forecasting experiment
+scikit-learn>=1.5.0 # ridge regression and gradient-boosted trees of the forecasting experiments
+
+# Neural forecasting models and their experiment tracking (MLflow runs go to experiments/mlruns)
+torch>=2.15.0
+mlflow>=3.18.0
 
 # Tests
 pytest>=8.0.0

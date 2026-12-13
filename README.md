@@ -27,16 +27,18 @@ python3 main.py baseline
 python3 main.py model
 python3 main.py comparison
 python3 main.py evaluation
+python3 main.py forecast
 ```
 
-`python3 main.py all` downloads any missing files, then runs the four pipelines in this order. `--help` lists a
+`python3 main.py all` downloads any missing files, then runs the five pipelines in this order. `--help` lists a
 pipeline's options (e.g. `python3 main.py model --help`), `--matches` restricts it to some of the matches (full IDs,
 e.g. `DFL-MAT-J03WPY`), and every pipeline also runs as a module (`python3 -m pipelines.model`).
 
 Turning a match's XML files into tables is the slow step. It runs once per match and configuration and is cached in
 `outputs/cache/` (`--overwrite` recomputes it). `python3 main.py tables` builds every table in advance and prints a
-sanity check per match. The first run takes about an hour on one core, mostly for the evaluation; after that, the four
-pipelines take a few minutes.
+sanity check per match. The first run takes about an hour on one core, mostly for the evaluation, and the forecast's
+first run about 8 more minutes for the control at every frame; after that, each pipeline takes a few minutes (the
+forecast about 8).
 
 ## The pipelines
 
@@ -137,15 +139,45 @@ snapshot every 5 s. It produces:
 - `frame_models.png`: one frame under every model, with the cells whose owner differs from the baseline's
   (`--no-figure` skips it and the timings).
 
+### Forecast → `outputs/forecast/`
+
+The control models of `pitch_control_forecast/`, scored as `pitch_control_forecast_specifications.md` scores them: the
+mean absolute error, in percentage points, of the home and away Voronoi control in four bands of the 40 s after a
+cutoff (0–10, 10–20, 20–30 and 30–40 s). Each model reads the spec's input fields up to the cutoff and returns the
+control at all 1000 frames after it; "hold" (the control at the cutoff, kept) is the reference. The models: the LQR
+(`lqr.py`, players steered towards their usual positions), gradient-boosted trees (`trees.py`) and a ridge
+regression (`ridge.py`), both on the control so far and possession, the trees also on each team's speed and
+acceleration. The cutoffs:
+
+- "in play": leave one match out, every 5 s from 60 s into each half with the ball in play at the cutoff;
+- "uninterrupted": leave one match out, every 5 s with the ball in play for the 40 s before and the 40 s after the
+  cutoff, as in the public windows;
+- the public windows (task 2 of the public data, J03WMX), with the models trained on the five other matches.
+  `--public-data` points to that folder (default `../public_data`); without it this part is skipped.
+
+The control at every frame of a half is computed once and cached in `outputs/cache/`. It produces:
+
+- `band_errors.csv`, `band_errors_by_match.csv`: the band errors of every model and set of cutoffs, pooled and per
+  held-out match.
+- `matches_won.csv`: in how many held-out matches each model beats each other one, per band.
+- `public_windows.csv`: the band errors on the public windows, over both halves and per half.
+
+Then every model is fitted on all the matches and its weights written to `pitch_control_forecast/weights/`
+(`--weights-root` puts that folder under another one): `lqr.json`, the LQR's weight; `trees.pkl`, the tree models
+(a pickle: loading it needs the same scikit-learn version); and `ridge.npz`, the ridge's coefficients. `--skip-scoring` only fits and saves them, in about 2
+minutes once the control is cached. Each model is a `ControlModel`: `ControlModel()` is unfitted, and
+`ControlModel(folder)` loads the weights from `folder/pitch_control_forecast/weights/`, as the grader does from the
+submission folder (from the repository root, `ControlModel(".")`).
+
 ## Tests
 
 ```bash
 python3 -m pytest tests
 ```
 
-The tests check the pitch-control models on synthetic tracks and that the baseline still reproduces its published
-tables. The baseline test needs the matches; `--data-folder` and `--cache` point to them if they are not in the
-default folders. Its first run builds the baseline's tables.
+The tests check the pitch-control models, the control forecasts, and that
+the baseline still reproduces its published tables. The baseline test needs the matches; `--data-folder` and
+`--cache` point to them if they are not in the default folders. Its first run builds the baseline's tables.
 
 ## Pitch-control videos
 
@@ -161,11 +193,12 @@ python3 -m pitch_control.pitch_control_example --match J03WPY --time 6:00
 
 | Path | Contents |
 | --- | --- |
-| `main.py` | the entry point: download, per-match tables and the four pipelines |
+| `main.py` | the entry point: download, per-match tables and the five pipelines |
 | `data_loading/` | download from the team's Drive folder; `read_match` (floodlight's DFL readers) |
 | `preprocessing/` | `restore_trajectories` (event-aided cleaning), `remove_speed_jumps` (the baseline's cleaning), roles of the DFL position codes, match clock, playing directions, goals and red cards, passes and where they ended |
 | `kinematics/` | velocity, acceleration, load ∫\|a\|² dt and distance, with single or double Savitzky-Golay smoothing |
 | `pitch_control/` | the pitch-control models, per-player areas, control at given points, and the video tool |
+| `pitch_control_forecast/` | control models that forecast the home and away Voronoi control at every frame of the 40 s after a cutoff from the spec's input fields: `fields.py` (what the models share), then one file per model, each a `ControlModel` with `fit`, `save` and `predict`; `weights/` holds their weights, fitted on all matches |
 | `analysis/` | time windows, regression (OLS, clustered errors, leave-one-match-out) and figures |
 | `pipelines/` | the per-match tables (`match_tables.py`), then the baseline, the model, the comparison and the evaluation |
 | `tests/` | checks of the pitch-control models, and of the baseline against its published tables |

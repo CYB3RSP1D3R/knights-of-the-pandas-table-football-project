@@ -6,7 +6,10 @@
     python3 main.py model --window 15    # the model                              -> outputs/model/
     python3 main.py comparison           # the model against the baseline         -> outputs/comparison/
     python3 main.py evaluation           # the pitch-control models evaluated     -> outputs/evaluation/
-    python3 main.py all                  # download, then the four pipelines, in this order
+    python3 main.py forecast             # the control models scored and saved    -> outputs/forecast/
+                                         #   (their weights -> pitch_control_forecast/weights/)
+    python3 main.py all                  # download, then the five pipelines, in this order
+    python3 main.py submission --control lqr  # the submission, checked and zipped -> submission/, submission.zip
 
 Every command has the options of its module (python3 main.py model --help); the modules also run on their own,
 e.g. python3 -m pipelines.model.
@@ -17,11 +20,17 @@ import sys
 
 from data_loading.load_full_dataset import extract_full_dataset
 from data_loading.util import DATA_FOLDER, DRIVE_FOLDER_URL
-from pipelines import baseline, comparison, evaluation, model
+from pipelines import baseline, comparison, evaluation, forecast, model, submission
 from pipelines.common import add_data_arguments, matches
 from pipelines.match_tables import load_tables, sanity_report
 
-PIPELINES = {"baseline": baseline, "model": model, "comparison": comparison, "evaluation": evaluation}
+PIPELINES = {
+    "baseline": baseline,
+    "model": model,
+    "comparison": comparison,
+    "evaluation": evaluation,
+    "forecast": forecast,
+}
 
 
 def _shared_argv(args: argparse.Namespace) -> list[str]:
@@ -50,7 +59,14 @@ def main() -> None:
             formatter_class=argparse.RawDescriptionHelpFormatter,
         )
         module.add_arguments(command)
-    add_data_arguments(commands.add_parser("all", help="download, then run the four pipelines"))
+    add_data_arguments(commands.add_parser("all", help="download, then run the five pipelines"))
+    pack = commands.add_parser(
+        "submission",
+        help=submission.__doc__.splitlines()[0],
+        description=submission.__doc__,
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+    )
+    submission.add_arguments(pack)
     args = parser.parse_args()
 
     if args.command == "download":
@@ -65,6 +81,8 @@ def main() -> None:
         for name, module in PIPELINES.items():  # --overwrite recomputes each table once, for the first that needs it
             print(f"\n########## {name} ##########", flush=True)
             module.run(_module_args(module, _shared_argv(args)))
+    elif args.command == "submission":
+        submission.run(args)
     else:
         PIPELINES[args.command].run(args)
 
