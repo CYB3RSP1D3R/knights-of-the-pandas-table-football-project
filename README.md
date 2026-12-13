@@ -163,11 +163,11 @@ The control at every frame of a half is computed once and cached in `outputs/cac
 - `public_windows.csv`: the band errors on the public windows, over both halves and per half.
 
 Then every model is fitted on all the matches and its weights written to `pitch_control_forecast/weights/`
-(`--weights-root` puts that folder under another one): `lqr.json`, the LQR's weight; `trees.pkl`, the tree models
+(`--weights` names another folder): `lqr.json`, the LQR's weight; `trees.pkl`, the tree models
 (a pickle: loading it needs the same scikit-learn version); and `ridge.npz`, the ridge's coefficients. `--skip-scoring` only fits and saves them, in about 2
 minutes once the control is cached. Each model is a `ControlModel`: `ControlModel()` is unfitted, and
-`ControlModel(folder)` loads the weights from `folder/pitch_control_forecast/weights/`, as the grader does from the
-submission folder (from the repository root, `ControlModel(".")`).
+`ControlModel(folder)` loads the weights from `folder` itself: the grader passes the submission folder, where the
+packer puts them at the top level; in the repository, `ControlModel("pitch_control_forecast/weights")`.
 
 ## Submission → `submission/`, `submission.zip`
 
@@ -177,8 +177,9 @@ python3 main.py submission --control lqr   # or trees, or ridge; --forecast and 
 
 The packer builds the folder the course's grader loads (see the starting kit, `../starting_kit`). Each entry file
 (`forecast_model.py`, `control_model.py`, `event_model.py`) is the source of the chosen model under the entry's name,
-with the helper files and weights listed for that model in `MODELS` (`pipelines/submission.py`), at their paths in
-the repository. The grader puts the submission folder first on Python's path, so imports such as
+with the helper files listed for that model in `MODELS` (`pipelines/submission.py`), at their paths in the
+repository, and its weight files at the top level of the folder, as in the starting kit's example (two weight files
+with the same name stop the packer). The grader puts the submission folder first on Python's path, so imports such as
 `from pitch_control_forecast.fields import ...` work unchanged; each entry file must define the class the grader
 calls (`ForecastModel`, `ControlModel` or `EventModel`, built from the submission folder's path) and use absolute
 imports only. A `requirements.txt` lists the packages the copied files import, with their installed versions.
@@ -188,9 +189,9 @@ paths, then the starting kit's own ingestion and scoring on the public match (`-
 `../public_data`), run from a copy in a temporary folder so that nothing else can be imported. The packer prints the
 scores of the packed models and zips the folder (with the kit's `student.py package`) only if every check passes and
 all three entry files have a model; until then, the kit's examples stand in for the missing ones, for the check
-only. The public match is one of our six, so its scores are in-sample for models fitted on it (the trees). It takes
-about 20 s with the LQR and 30 s with the trees. To add a model, add a line to `MODELS`:
-`"name": (source, [helper files, then weight files])`, paths relative to the repository root.
+only. The public match is one of our six, so its scores are in-sample for models fitted on it (the trees and the ridge). To add a model, add a line to `MODELS`:
+`"name": (source, [helper files], [weight files])`, paths relative to the repository root; the model must read its
+weights directly in the folder it is given.
 
 ## Tests
 
@@ -225,7 +226,7 @@ python3 -m pitch_control.pitch_control_example --match J03WPY --time 6:00
 | `shot_prediction/` | the shot model (task 3): `event_model.py`, an `EventModel` that recomputes the notebook's features from the spec's input and applies its logistic regression with numpy only; `shot_model_numpy.npz` (its weights) and `shot_model_manifest.json`, written by `Team_Tech2_Shots_Final_Handoff.ipynb` |
 | `analysis/` | time windows, regression (OLS, clustered errors, leave-one-match-out) and figures |
 | `pipelines/` | the per-match tables (`match_tables.py`), then the baseline, the model, the comparison, the evaluation and the forecast; `submission.py` packs, checks and zips the submission |
-| `tests/` | checks of the pitch-control models, of the control forecasts, of the shot model's features, of the submission packer, and of the baseline against its published tables |
+| `tests/` | checks of the pitch-control models, of the control forecasts, of the shot model's features, of the possession forecast's input, of the submission packer, and of the baseline against its published tables |
 | `submission/`, `submission.zip` | the packed submission (`python3 main.py submission`; git-ignored) |
 | `outputs/` | one folder per pipeline, `cache/` (git-ignored) and `baseline_published/` (the baseline's published tables) |
 | `archived_experiments/` | finished exploration notebooks, kept with their outputs; `pitch_control_forecast/` holds the control-forecasting ones (each moves to the repository root in its first code cell) |
