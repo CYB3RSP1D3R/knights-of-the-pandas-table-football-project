@@ -228,3 +228,7 @@ outputs/cache/
 
 # Test runs and experiments (see AGENTS.md)
 experiments/
+
+# The packed submission (python3 main.py submission): copies of the code and weights
+/submission/
+/submission.zip
