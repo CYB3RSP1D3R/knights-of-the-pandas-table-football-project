@@ -1,0 +1,41 @@
+{
+  "task": "ShotAtGoal in (cutoff, cutoff+30s] for either team",
+  "training_matches": [
+    "DFL-MAT-J03WMX",
+    "DFL-MAT-J03WOH",
+    "DFL-MAT-J03WOY",
+    "DFL-MAT-J03WPY",
+    "DFL-MAT-J03WQQ",
+    "DFL-MAT-J03WR9"
+  ],
+  "reference_prevalence": 0.1453260015710919,
+  "model": "Regularized logistic regression",
+  "numeric_features": [
+    "ball_goal_distance_m",
+    "attack_progress_m",
+    "abs_ball_y_m",
+    "ball_z",
+    "progress_last_5s_m",
+    "lateral_last_5s_m",
+    "match_minute_proxy",
+    "carrier_distance_m",
+    "role_proxy_available",
+    "own_pitch_share_t",
+    "own_attacking_third_share_t",
+    "contested_share_t"
+  ],
+  "categorical_features": [
+    "possessing_side",
+    "half",
+    "possessor_role"
+  ],
+  "decision_threshold": 0.5,
+  "foul_policy": "Not modeled. Team chooses 0 (no foul) or 2 (abstain).",
+  "official_points": {
+    "correct": 3,
+    "incorrect": -1,
+    "abstain": 0
+  },
+  "numpy_weights": "shot_model_numpy.npz",
+  "deployment_status": "Requires history-only Codabench feature adapter; not deployable unchanged"
+}
