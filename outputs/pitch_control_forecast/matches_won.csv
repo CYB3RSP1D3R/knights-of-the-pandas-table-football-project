@@ -1,0 +1,7 @@
+cutoffs,comparison,0-10 s,10-20 s,20-30 s,30-40 s
+in play,"held-out matches where LQR, kinematics beats trees + kinematics",5,2,2,1
+uninterrupted,"held-out matches where LQR, kinematics beats trees + kinematics",4,2,3,3
+in play,"held-out matches where LQR, kinematics beats ridge",6,1,0,0
+uninterrupted,"held-out matches where LQR, kinematics beats ridge",4,0,0,1
+in play,held-out matches where trees + kinematics beats ridge,6,2,0,0
+uninterrupted,held-out matches where trees + kinematics beats ridge,4,2,0,0
