@@ -2,8 +2,6 @@
 Voronoi control, kinematics at the cutoff and forecasts at every frame. It goes into the submission with the models, so
 it imports nothing from the training code (pipelines.forecast builds the fields from our matches)."""
 
-from pathlib import Path
-
 import numpy as np
 import pandas as pd
 from floodlight import XY, Pitch
@@ -21,7 +19,6 @@ CELL_M = 1.0  # Voronoi cells of 1 m, as the pipeline's
 EVEN_CONTROL = 0.5
 MIN_HISTORY_S = 60  # the first training cutoff of a half
 KINEMATICS_FRAMES = 75  # the newest value of `kinematics` depends on the last 49 positions at most; 75 leave a margin
-WEIGHTS_FOLDER = Path("pitch_control_forecast") / "weights"  # under the repository root and the submission folder
 CONTROL_FEATURES = [
     "from half mean",
     "half mean - 0.5",

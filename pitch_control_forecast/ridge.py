@@ -9,7 +9,6 @@ import numpy as np
 
 from pitch_control_forecast.fields import (
     FRAMERATE,
-    WEIGHTS_FOLDER,
     control_features,
     current_control,
     every_frame,
@@ -19,7 +18,7 @@ from pitch_control_forecast.fields import (
 KNOTS_S = np.arange(1, 41)  # forecast once a second; every_frame fills the frames between
 PENALTY = 1.0  # on standardised features; with tens of thousands of rows it barely shrinks anything
 TRAIN_EVERY_S = 1
-WEIGHTS_FILE = WEIGHTS_FOLDER / "ridge.npz"
+WEIGHTS_FILE = "ridge.npz"  # in the folder given: the submission's top level, as the grader expects
 
 
 class ControlModel:

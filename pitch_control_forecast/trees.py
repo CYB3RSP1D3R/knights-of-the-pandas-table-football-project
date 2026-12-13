@@ -12,7 +12,6 @@ from sklearn.ensemble import HistGradientBoostingRegressor
 from pitch_control_forecast.fields import (
     END_WEIGHTS,
     FRAMERATE,
-    WEIGHTS_FOLDER,
     control_features,
     current_control,
     every_frame,
@@ -24,7 +23,7 @@ KNOTS_S = np.array([1, 2, 3, 5, 7, 10, 15, 20, 25, 30, 35, 40])  # one tree mode
 MOTION_FEATURES = ["home_speed", "away_speed", "home_acceleration", "away_acceleration"]
 MAX_ITERATIONS = 300
 TRAIN_EVERY_S = 1
-WEIGHTS_FILE = WEIGHTS_FOLDER / "trees.pkl"
+WEIGHTS_FILE = "trees.pkl"  # in the folder given: the submission's top level, as the grader expects
 
 
 class ControlModel:

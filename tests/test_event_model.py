@@ -65,7 +65,7 @@ def test_direction_and_goalkeepers_follow_the_teams_halves():
 
 
 def test_predict_returns_two_integer_decisions_from_one_frame_on():
-    model = EventModel(".")
+    model = EventModel("shot_prediction")
     for frames in (1, 20, 200):
         decisions = model.predict(synthetic_half(frames))
         assert decisions.shape == (2,) and decisions.dtype.kind == "i" and np.isin(decisions, [0, 1, 2]).all()

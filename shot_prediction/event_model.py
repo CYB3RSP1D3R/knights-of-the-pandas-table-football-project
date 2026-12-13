@@ -18,7 +18,7 @@ from pathlib import Path
 
 import numpy as np
 
-WEIGHTS_FILE = Path("shot_prediction") / "shot_model_numpy.npz"  # under the repository root and the submission folder
+WEIGHTS_FILE = "shot_model_numpy.npz"  # in the folder given: the submission's top level, as the grader expects
 # A decision earns 3 points if right and -1 if wrong, abstaining (2) earns 0: "no foul" gains on average unless a
 # foul follows in at least 3 of 4 windows.
 FOUL_DECISION = 0
