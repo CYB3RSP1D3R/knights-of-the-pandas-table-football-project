@@ -3,7 +3,7 @@
 import numpy as np
 import pytest
 
-from possession_forecast.forecast_model import N_FUTURE, VEL_LAG, ForecastModel, parse_tracking
+from possession_forecast.forecast_model import N_FUTURE, VEL_LAG, ForecastModel, feature_values, parse_tracking
 
 WEIGHTS_FOLDER = "possession_forecast"
 
@@ -65,3 +65,24 @@ def test_kit_dict_gives_the_same_forecast_as_the_arrays():
         away_prev=tracking["away"][-1 - VEL_LAG],
     )
     np.testing.assert_array_equal(model.predict(tracking), expected)
+
+
+def test_kit_events_reach_the_features_and_change_nothing_else():
+    tracking = kit_half(1000)
+    tracking |= {
+        "home_ids": np.array([f"H{i}" for i in range(11)]),
+        "away_ids": np.array([f"A{i}" for i in range(11)]),
+        "event_time": np.array([30.0, 38.0]),
+        "event_available_time": np.array([30.0, 38.0]),
+        "event_type": np.array(["Play", "TacklingGame"]),
+        "event_attributes": np.array(['{"Player": "H1", "Team": "C1"}', '{"Winner": "A2", "WinnerTeam": "C2"}']),
+        "cutoff_time": 39.96,
+    }
+    with_events = parse_tracking(tracking)
+    without_events = parse_tracking(kit_half(1000))
+    label = np.ones(1000, dtype=int)
+    values = feature_values(label, **{name: value for name, value in with_events.items() if name != "lab"})
+    assert values["e_events_10s"] == 2 and values["e_last_tackle"] == 1 and values["e_last_own"] == 0
+    assert np.isnan(feature_values(label, **{n: v for n, v in without_events.items() if n != "lab"})["e_events_10s"])
+    model = ForecastModel(WEIGHTS_FOLDER, strict=True)
+    assert model.predict(tracking).shape == (N_FUTURE,) and model.last_error is None

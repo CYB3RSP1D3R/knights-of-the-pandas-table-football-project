@@ -1,0 +1,88 @@
+"""Checks of the comparison of ways to train the possession forecast (pipelines/possession.py) on synthetic input."""
+
+import json
+
+import numpy as np
+import pandas as pd
+from scipy.stats import poisson
+
+from pipelines import possession
+from pipelines.possession import graders_cutoffs, macro_f1, switch_count_mae
+from possession_forecast import forecast_model as fm
+from possession_forecast.forecast_model import EVENT_FEATURES, event_features, event_table
+
+
+def test_graders_cutoffs_need_1000_frames_in_play_before_and_after():
+    active = np.zeros(6000, dtype=bool)
+    active[100:2150] = True  # frames 100-2149 in play: cutoffs from 1099 (1,000 frames in play) to 1149 (2149 last)
+    active[3000:4500] = True  # too short for any cutoff
+    np.testing.assert_array_equal(graders_cutoffs(active), [1099, 1124, 1149])
+
+
+def test_event_features_use_only_events_available_by_the_cutoff():
+    tracking = {
+        "home_ids": np.array(["H1", "H2"]),
+        "away_ids": np.array(["A1"]),
+        "event_time": np.array([1.0, 2.0, 3.0, 4.0]),
+        "event_available_time": np.array([1.0, 2.0, 3.0, 9.0]),  # the last one is reported late
+        "event_type": np.array(["Play", "Play", "TacklingGame", "ShotAtGoal"]),
+        "event_attributes": np.array(
+            [
+                json.dumps({"Player": "H1", "Team": "HOME", "Evaluation": "successfullyCompleted"}),
+                json.dumps({"Player": "H2", "Team": "HOME", "Evaluation": "unsuccessful"}),
+                json.dumps({"Winner": "A1", "WinnerTeam": "AWAY", "PossessionChange": "true"}),
+                json.dumps({"Player": "A1", "Team": "AWAY"}),
+            ]
+        ),
+    }
+    features = dict(zip(EVENT_FEATURES, event_features(event_table(tracking), cutoff_time=5.0, current=1)))
+    assert features["e_events_10s"] == 3  # the shot is not available yet
+    assert features["e_last_tackle"] == 1 and features["e_last_own"] == 0  # the away side won the tackle
+    assert features["e_own_plays_10s"] == 2 and features["e_own_failed_plays_10s"] == 1
+    assert features["e_opp_tackles_won_10s"] == 1 and features["e_possession_changes_10s"] == 1
+    assert np.isclose(features["e_log_since_last"], np.log1p(2.0))
+
+
+def test_metrics_match_the_kit_on_a_small_case():
+    truth = np.array([[1, 1, 2, 2], [2, 2, 2, 2]])
+    predicted = np.array([[1, 1, 1, 1], [2, 2, 1, 2]])
+    # home: 2 hits, 3 wrong -> F1 4 / 7; away: 3 hits, 3 wrong -> F1 6 / 9
+    assert np.isclose(macro_f1(truth, predicted), (4 / 7 + 6 / 9) / 2)
+    assert switch_count_mae(truth, predicted) == 1.5  # |1 - 0| and |0 - 2|
+
+
+def test_assemble_sequence_flips_below_the_threshold():
+    p_same = np.full(len(fm.GRID), 0.9)
+    p_same[1] = 0.4  # the other side at 2 s only
+    labels = fm.assemble_sequence(1, p_same, 2, threshold=0.5)
+    assert (labels[:25] == 1).all() and (labels[25:50] == 2).all() and (labels[50:] == 1).all()
+    assert (fm.assemble_sequence(1, p_same, 0, threshold=0.95) == 2).all()
+
+
+def synthetic_table(rows: int) -> pd.DataFrame:
+    """A training table with random features and targets, every row in every population and a grader's window."""
+    rng = np.random.default_rng(0)
+    table = pd.DataFrame(rng.normal(size=(rows, len(fm.ALL_FEATURES))), columns=fm.ALL_FEATURES)
+    table[fm.GEO_FEATURES[0]] += 1  # positions known
+    for k in fm.GRID:
+        table[f"same_{k}"] = (rng.random(rows) < 0.3 + 0.5 * (table["d_diff"] > 0)).astype(int)
+    flags = {flag: True for flag in possession.POPULATIONS.values()}
+    return table.assign(label=rng.integers(1, 3, rows), n_switches=rng.poisson(2.8, rows), **flags)
+
+
+def test_poisson_median_matches_scipy():
+    for rate in (0.01, 0.5, 0.69, 0.7, 1.0, 2.84, 7.3, 20.0):
+        assert fm.poisson_median(rate) == poisson.median(rate)
+
+
+def test_saved_weights_give_the_pipelines_sequences():
+    table = synthetic_table(400)
+    variant = possession.SUBMITTED._replace(threshold=0.6)
+    fitted = possession.fit_variant(table, variant)
+    rows = table.head(50)
+    p_same, counts = possession.probabilities(fitted, rows), possession.switch_counts(fitted, rows)
+    expected = possession.sequences(rows["label"].to_numpy(), p_same, counts, 0.6)
+    model = fm.ForecastModel(weights=fitted.weights)
+    assert model.threshold == 0.6
+    got = [model.predict_from_features(row["label"], row) for row in rows.to_dict("records")]
+    np.testing.assert_array_equal(got, expected)

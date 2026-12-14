@@ -41,6 +41,13 @@ def test_build_puts_helpers_at_their_paths_and_weights_at_the_top_level(tmp_path
     assert not (tmp_path / "submission" / "pitch_control_forecast" / "weights").exists()
 
 
+def test_build_accepts_one_weight_file_listed_by_two_models(tmp_path, monkeypatch):
+    shared = "possession_forecast/forecast_weights.npz"
+    monkeypatch.setitem(submission.MODELS, "event_model.py", {"twin": ("shot_prediction/event_model.py", [], [shared])})
+    build(tmp_path / "submission", {"forecast_model.py": "logistic", "event_model.py": "twin"})
+    assert (tmp_path / "submission" / "forecast_weights.npz").is_file()
+
+
 def test_build_refuses_two_weight_files_with_the_same_name(tmp_path, monkeypatch):
     clashing = {"forecast_model.py": {"twin": ("possession_forecast/forecast_model.py", [], ["other/ridge.npz"])}}
     monkeypatch.setitem(submission.MODELS, "forecast_model.py", clashing["forecast_model.py"])
