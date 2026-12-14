@@ -9,9 +9,8 @@ Three sets of cutoffs:
   cutoff, as in the public windows;
 - "public windows": the windows of the public data (task 2), with the models trained on every match but its own.
 
-Then every model is fitted on all the matches and its weights saved to pitch_control_forecast/weights/ under the
---weights-root folder (default: the repository root), where pipelines.submission copies them from; --skip-scoring
-does only that.
+Then every model is fitted on all the matches and its weights saved to the --weights folder (default
+pitch_control_forecast/weights/), where pipelines.submission copies them from; --skip-scoring does only that.
 
 Example (from the repository root):
     python3 -m pipelines.forecast --public-data ../public_data
@@ -34,7 +33,6 @@ from pitch_control_forecast.fields import (
     FORECAST_FRAMES,
     FRAMERATE,
     PER_FRAME_FIELDS,
-    WEIGHTS_FOLDER,
     current_control,
     history,
     home_control,
@@ -43,6 +41,7 @@ from pitch_control_forecast.fields import (
 
 OUT = Path("outputs") / "forecast"
 PUBLIC_DATA = Path("..") / "public_data"
+WEIGHTS_FOLDER = Path("pitch_control_forecast") / "weights"
 EVERY_S = 5
 BANDS = {"0-10 s": (0, 250), "10-20 s": (250, 500), "20-30 s": (500, 750), "30-40 s": (750, 1000)}  # forecast rows
 MODELS = {"LQR, kinematics": lqr.ControlModel, "trees + kinematics": trees.ControlModel, "ridge": ridge.ControlModel}
@@ -60,10 +59,10 @@ def add_arguments(parser: argparse.ArgumentParser) -> None:
         f"(default {PUBLIC_DATA})",
     )
     parser.add_argument(
-        "--weights-root",
+        "--weights",
         type=Path,
-        default=Path("."),
-        help=f"the weights are saved to <this folder>/{WEIGHTS_FOLDER}/ (default: the repository root)",
+        default=WEIGHTS_FOLDER,
+        help=f"the folder the weights are saved to (default {WEIGHTS_FOLDER})",
     )
     parser.add_argument("--skip-scoring", action="store_true", help="only fit the models on all matches and save them")
 
@@ -200,11 +199,11 @@ def public_windows(folder: Path, halves: dict[tuple[str, str], dict]) -> pd.Data
     return pd.concat([both.reset_index(), per_half.reset_index()])[["half", "model", *BANDS, "windows"]]
 
 
-def save_weights(halves: dict[tuple[str, str], dict], root: Path) -> None:
-    """Fit every model of MODELS on all the halves and save its weights under `root` (in WEIGHTS_FOLDER)."""
+def save_weights(halves: dict[tuple[str, str], dict], folder: Path) -> None:
+    """Fit every model of MODELS on all the halves and save its weights in `folder`."""
     for name, model_class in MODELS.items():
-        model_class().fit(list(halves.values())).save(root)
-        print(f"{name}: fitted on {len(halves)} halves, saved to {root / WEIGHTS_FOLDER}", flush=True)
+        model_class().fit(list(halves.values())).save(folder)
+        print(f"{name}: fitted on {len(halves)} halves, saved to {folder}", flush=True)
 
 
 def run(args: argparse.Namespace) -> None:
@@ -219,7 +218,7 @@ def run(args: argparse.Namespace) -> None:
         if args.public_data.exists():
             results["public_windows"] = public_windows(args.public_data, halves)
         save(results, args.out, tuple(name for name in PRINTED if name in results), digits=2)
-    save_weights(halves, args.weights_root)
+    save_weights(halves, args.weights)
 
 
 if __name__ == "__main__":

@@ -13,7 +13,6 @@ from scipy.linalg import solve_discrete_are
 from pitch_control_forecast.fields import (
     END_WEIGHTS,
     FRAMERATE,
-    WEIGHTS_FOLDER,
     current_control,
     every_frame,
     history,
@@ -26,7 +25,7 @@ KNOTS_S = np.arange(1, 41)  # forecast once a second; every_frame fills the fram
 WEIGHTS = (1e-5, 1e-4, 1e-3, 1e-2, 1e-1)  # tried by fit: cost of 1 m² of position error against 1 (m/s²)², per frame
 FIT_EVERY_S = 5
 DEFAULT_WEIGHT = 1e-4  # the weight of an unfitted model: the one fit chose on all our matches
-WEIGHTS_FILE = WEIGHTS_FOLDER / "lqr.json"
+WEIGHTS_FILE = "lqr.json"  # in the folder given: the submission's top level, as the grader expects
 MIN_HISTORY_S = 300  # seconds a player needs in the half for a usual position; before that, they aim where they are
 
 
