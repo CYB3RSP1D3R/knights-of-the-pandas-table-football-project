@@ -2,6 +2,15 @@
 
 The Knights of the Pandas Table team project for the MITxT 2.980x Sports Analytics course.
 
+## AI acknowledgement
+
+We used Claude (Claude Code) and ChatGPT while working on the code and brainstorming ideas. We wrote the course's AI
+policy into `AGENTS.md`, the instructions AI assistants follow in this repository, to help us avoid violating it: an
+assistant explains the code it writes, offers options and leaves the choices to us, reports only numbers from code
+that was actually run, leaves report and presentation wording to us, and reminds us to acknowledge its help. Every
+module written with AI help has its own Acknowledgements note at the top, saying what the AI helped with and how we
+validated the results.
+
 ## Setup
 
 Create a virtual environment and install the requirements:
