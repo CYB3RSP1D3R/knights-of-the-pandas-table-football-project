@@ -13,7 +13,7 @@ from sklearn.preprocessing import StandardScaler
 
 from kinematics.kinematics import kinematics
 from pipelines.forecast import band_errors, uninterrupted_cutoffs
-from pitch_control_forecast import lqr, ridge, trees
+from pitch_control_forecast import graph_features, graph_network, graph_stack, graph_training, lqr, positions, ridge
 from pitch_control_forecast.fields import (
     control_features,
     training_rows,
@@ -32,25 +32,23 @@ WAVE_S = 80  # period of the synthetic control
 
 def synthetic_half(seconds: int) -> dict:
     """A half in the spec's format: one home player at x = -20 m and one away player at x = 20 m standing still, the
-    ball always in play and the home team in possession, and a home control that swings around 0.5 every WAVE_S."""
+    ball at the centre spot and always in play and the home team in possession, and a home control that swings around 0.5 every WAVE_S.
+    """
     frames = seconds * FRAMERATE
     home, away = np.zeros((frames, 1, 2)), np.zeros((frames, 1, 2))
     home[..., 0], away[..., 0] = -20.0, 20.0
+    ball = np.zeros((frames, 2))
     control = 0.5 + 0.2 * np.sin(2 * np.pi * np.arange(frames) / (WAVE_S * FRAMERATE))
     return {
         "home": home,
         "away": away,
+        "ball": ball,
         "possession": np.ones(frames, dtype=np.int8),
         "active": np.ones(frames, dtype=bool),
         "control": np.column_stack([control, 1 - control]),
         "framerate": FRAMERATE,
         "pitch_bounds": PITCH_BOUNDS,
     }
-
-
-@pytest.fixture(scope="module")
-def fitted_trees() -> trees.ControlModel:
-    return trees.ControlModel().fit([synthetic_half(600) for _ in range(3)])
 
 
 @pytest.fixture(scope="module")
@@ -97,27 +95,6 @@ def test_lqr_keeps_the_control_of_players_standing_on_their_usual_positions():
     assert np.allclose(forecast[:, 0], now)
 
 
-def test_trees_features_at_a_cutoff_equal_the_training_rows():
-    fields = synthetic_half(300)
-    seconds = np.array([70, 151, 299])
-    training = trees.origin_features(fields, np.arange(0, 300 * FRAMERATE, FRAMERATE), seconds)
-    for second, row in zip(seconds, training):
-        past = history(fields, second * FRAMERATE)
-        assert np.allclose(trees.origin_features(past, np.arange(0, second * FRAMERATE + 1, FRAMERATE), [second]), row)
-
-
-def test_trees_forecast_the_swing_better_than_holding_the_control(fitted_trees):
-    fields = synthetic_half(600)
-    trees_errors, hold_errors = [], []
-    for cutoff in np.arange(100, 500, 7) * FRAMERATE:
-        actual = fields["control"][cutoff + 1 : cutoff + 1 + FORECAST_FRAMES]
-        forecast = fitted_trees.predict(history(fields, cutoff))
-        assert np.allclose(forecast.sum(axis=1), 1) and ((0 <= forecast) & (forecast <= 1)).all()
-        trees_errors.append(np.abs(forecast - actual).mean())
-        hold_errors.append(np.abs(fields["control"][cutoff] - actual).mean())
-    assert np.mean(trees_errors) < np.mean(hold_errors) / 2
-
-
 def test_ridge_forecasts_the_swing_better_than_holding_the_control(fitted_ridge):
     fields = synthetic_half(600)
     ridge_errors, hold_errors = [], []
@@ -156,20 +133,121 @@ def test_uninterrupted_cutoffs_have_40_s_of_play_before_and_after():
     assert not np.any((cutoffs >= 60 * FRAMERATE) & (cutoffs < 150 * FRAMERATE))
 
 
-def test_saved_models_predict_as_before(fitted_trees, fitted_ridge, tmp_path):
+def test_saved_models_predict_as_before(fitted_ridge, tmp_path):
     fields = history(synthetic_half(400), 300 * FRAMERATE)
     fitted_lqr = lqr.ControlModel()
     fitted_lqr.weight = 1e-3
-    for model in (fitted_lqr, fitted_trees, fitted_ridge):
+    for model in (fitted_lqr, fitted_ridge):
         model.save(tmp_path)
         assert np.array_equal(type(model)(tmp_path).predict(fields), model.predict(fields))
     assert lqr.ControlModel(tmp_path).weight == 1e-3
 
 
-def test_the_models_import_no_training_code():
-    models = "pitch_control_forecast.lqr, pitch_control_forecast.ridge, pitch_control_forecast.trees"
-    imports = f"import sys, {models}; print(*sys.modules)"
+def test_models_rebuilt_from_their_state_predict_as_before(fitted_ridge):
+    fields = history(synthetic_half(400), 300 * FRAMERATE)
+    fitted_lqr = lqr.ControlModel()
+    fitted_lqr.weight = 1e-3
+    for model in (fitted_lqr, fitted_ridge):
+        rebuilt = type(model).from_state(model.state())
+        assert type(rebuilt) is type(model)
+        assert np.array_equal(rebuilt.predict(fields), model.predict(fields))
+
+
+def test_positions_point_towards_the_goal_the_home_team_attacks():
+    fields = synthetic_half(120)
+    fields["ball"][:, 0] = 10.0  # in the away team's half: the home team stands at x = -20
+    assert positions.home_direction(fields) == 1
+    assert positions.ball_features(fields, 1)[0] == 10 and positions.ball_features(fields, 1)[5] == -20
+    turned = {**fields, "home": -fields["home"], "away": -fields["away"], "ball": -fields["ball"]}
+    assert positions.home_direction(turned) == -1
+    assert np.allclose(positions.ball_features(turned, -1), positions.ball_features(fields, 1))
+
+
+def synthetic_teams_half(seconds: int) -> dict:
+    """synthetic_half with three players per team, so that the tactical features (two per team at least) are known: the
+    teams in lines across the pitch, and the ball moving along it."""
+    fields = synthetic_half(seconds)
+    frames = len(fields["control"])
+    across = np.array([-20.0, 0.0, 20.0])
+    for side, x in (("home", -20.0), ("away", 20.0)):
+        fields[side] = np.zeros((frames, 3, 2))
+        fields[side][..., 0] = x + np.array([-10.0, 0.0, 5.0])
+        fields[side][..., 1] = across
+    fields["ball"][:, 0] = 15 * np.sin(2 * np.pi * np.arange(frames) / (WAVE_S * FRAMERATE))
+    return fields
+
+
+def test_numpy_graph_network_forecasts_as_the_torch_one():
+    torch = pytest.importorskip("torch")
+    generator = np.random.default_rng(0)
+    nodes = generator.normal(size=(5, 7, len(graph_features.NODE_FEATURES)))
+    nodes[..., graph_features.HOME_COLUMN : graph_features.HOME_COLUMN + 3] = np.eye(3)[
+        generator.integers(0, 3, (5, 7))
+    ]
+    mask = generator.random((5, 7)) < 0.8
+    graph = generator.normal(size=(5, 7))
+    torch.manual_seed(0)
+    network = graph_training.GraphNet(nodes.shape[2], graph.shape[1], node_outputs=20, graph_outputs=40)
+    with torch.no_grad():
+        expected = network(
+            *(torch.from_numpy(value) for value in (nodes.astype(np.float32), mask, graph.astype(np.float32)))
+        )
+    weights = {name: value.numpy() for name, value in network.state_dict().items()}
+    outputs = graph_network.GraphNetwork(weights).outputs(nodes, mask, graph)
+    assert np.allclose(outputs["graph"], expected["graph"].numpy(), atol=1e-5)
+    assert np.allclose(outputs["nodes"][mask], expected["nodes"].numpy()[mask], atol=1e-5)
+
+
+def test_graph_network_forecast_turns_with_the_pitch():
+    torch = pytest.importorskip("torch")
+    torch.manual_seed(1)
+    network = graph_training.GraphNet(len(graph_features.NODE_FEATURES), 7, node_outputs=20, graph_outputs=40)
+    weights = {name: value.numpy() for name, value in network.state_dict().items()}
+    graph = graph_features.cutoff_graph(history(synthetic_teams_half(400), 300 * FRAMERATE))
+    batch = graph_features.batched([graph_features.tracked_only(graph)])
+    forecast = graph_network.GraphNetwork(weights).forecast(batch["nodes"], batch["mask"], batch["graph"])
+    swapped = graph_network.transformed(batch["nodes"], batch["graph"], mirror=False, swap=True)
+    turned = graph_network.GraphNetwork(weights).forecast(swapped[0], batch["mask"], swapped[1])
+    assert np.allclose(turned["graph"], -forecast["graph"])  # the home control's change is the away control's
+    assert np.allclose(turned["nodes"], -forecast["nodes"])
+
+
+def test_graph_features_do_not_depend_on_which_way_the_home_team_attacks():
+    fields = synthetic_teams_half(400)
+    turned = {**fields, "home": -fields["home"], "away": -fields["away"], "ball": -fields["ball"]}
+    first, second = (graph_features.cutoff_graph(history(half, 300 * FRAMERATE)) for half in (fields, turned))
+    assert first["direction"] == -second["direction"]
+    assert np.allclose(first["nodes"], second["nodes"]) and np.allclose(first["lqr_change"], second["lqr_change"])
+
+
+@pytest.fixture(scope="module")
+def fitted_graph_stack(tmp_path_factory) -> graph_stack.ControlModel:
+    pytest.importorskip("torch")
+    cache, epochs = graph_training.CACHE, graph_training.MAX_EPOCHS
+    graph_training.CACHE, graph_training.MAX_EPOCHS = tmp_path_factory.mktemp("graph_cache"), 1
+    try:
+        return graph_stack.ControlModel().fit([synthetic_teams_half(400) for _ in range(4)])
+    finally:
+        graph_training.CACHE, graph_training.MAX_EPOCHS = cache, epochs
+
+
+def test_graph_stack_forecasts_and_saves(fitted_graph_stack, tmp_path):
+    fields = history(synthetic_teams_half(400), 300 * FRAMERATE)
+    forecast = fitted_graph_stack.predict(fields)
+    assert forecast.shape == (FORECAST_FRAMES, 2) and np.isfinite(forecast).all()
+    assert np.allclose(forecast.sum(axis=1), 1) and (forecast >= 0).all() and (forecast <= 1).all()
+    weights = fitted_graph_stack.stack_weights
+    assert weights.shape == (graph_stack.FIRST_KNOTS, len(graph_stack.BASE_MODELS))
+    assert (weights >= 0).all() and np.allclose(weights.sum(axis=1), 1)
+    assert ((fitted_graph_stack.blend_weights >= 0) & (fitted_graph_stack.blend_weights <= 1)).all()
+    fitted_graph_stack.save(tmp_path)
+    assert [path.name for path in tmp_path.iterdir()] == [graph_stack.WEIGHTS_FILE]
+    assert np.array_equal(graph_stack.ControlModel(tmp_path).predict(fields), forecast)
+
+
+def test_the_graph_stack_forecasts_without_torch_or_scikit_learn():
+    imports = "import sys, pitch_control_forecast.graph_stack; print(*sys.modules)"
     loaded = {
         name.split(".")[0] for name in subprocess.check_output([sys.executable, "-c", imports], text=True).split()
     }
-    assert loaded.isdisjoint({"pipelines", "data_loading", "preprocessing", "analysis"})
+    assert loaded.isdisjoint({"torch", "sklearn", "pipelines", "data_loading", "preprocessing", "analysis"})

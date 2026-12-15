@@ -6,6 +6,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 import seaborn as sns
+from matplotlib.colors import to_rgb
 from scipy.stats import norm
 
 from analysis.regression import line
@@ -19,6 +20,12 @@ def _save(fig: plt.Figure, path: Path) -> Path:
     fig.savefig(path, dpi=DPI, bbox_inches="tight")
     plt.close(fig)
     return path
+
+
+def _text_colour(background: str) -> str:
+    """Near-black on a light `background` colour, white on a dark one."""
+    red, green, blue = to_rgb(background)
+    return "#1a1817" if 0.299 * red + 0.587 * green + 0.114 * blue > 0.6 else "white"
 
 
 def _headline(fig: plt.Figure, title: str, subtitle: str = "") -> float:
@@ -328,4 +335,47 @@ def frame_models(
             arrowprops=dict(arrowstyle="->", color="black", lw=1.4, ls="--"),
         )
     fig.tight_layout(rect=(0, 0, 1, _headline(fig, title, subtitle)))
+    return _save(fig, path)
+
+
+# The control forecast's figures (report style: no title, the caption goes in the report)
+
+
+def band_comparison(errors: pd.DataFrame, colours: list[str], path: Path) -> Path:
+    """Grouped bars of the forecast error, one group per band and one bar per model, each labelled with its value.
+
+    errors: (models, bands) mean absolute error in percentage points, models as the index.
+    colours: one colour per model, in the order of the index.
+    Returns `path`."""
+    fig, ax = plt.subplots(figsize=(6.4, 3.4))
+    width = 0.8 / len(errors)
+    groups = np.arange(errors.shape[1])
+    for index, (model, row) in enumerate(errors.iterrows()):
+        offset = (index - (len(errors) - 1) / 2) * width
+        bars = ax.bar(groups + offset, row.to_numpy(), width * 0.94, label=model, color=colours[index])
+        ax.bar_label(bars, fmt="%.2f", padding=2, fontsize=8)
+    ax.set_xticks(groups, errors.columns)
+    ax.set(xlabel="Forecast horizon after the cutoff", ylabel="Mean absolute error (pp)")
+    ax.spines[["top", "right"]].set_visible(False)
+    ax.yaxis.grid(True, color="0.9", linewidth=0.8)
+    ax.set_axisbelow(True)
+    ax.legend(frameon=False, loc="lower center", bbox_to_anchor=(0.5, 1.0), ncol=len(errors))  # above the axes
+    fig.tight_layout()
+    return _save(fig, path)
+
+
+def forecast_timeline(stages: list[tuple[str, float, float, str]], path: Path) -> Path:
+    """One horizontal bar showing which stage forecasts each span of time after the cutoff.
+
+    stages: (label, start s, end s, colour) of every stage, in time order.
+    Returns `path`."""
+    fig, ax = plt.subplots(figsize=(6.4, 1.3))
+    for label, start, end, colour in stages:
+        ax.barh(0, end - start, left=start, height=0.6, color=colour, edgecolor="white", linewidth=2)
+        ax.text((start + end) / 2, 0, label, ha="center", va="center", color=_text_colour(colour), fontsize=9)
+    end = stages[-1][2]
+    ax.set(xlim=(0, end), ylim=(-0.45, 0.45), yticks=[], xticks=np.arange(0, end + 1, 10))
+    ax.set_xlabel("Time after the cutoff (s)")
+    ax.spines[["top", "right", "left"]].set_visible(False)
+    fig.tight_layout()
     return _save(fig, path)

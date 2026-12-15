@@ -1,7 +1,11 @@
-"""Possession forecast: Home (1) or Away (2) for each of the next 1,000 frames after the cutoff.
+"""Possession forecast: Home (1) or Away (2) for each of the next 1,000 frames after the cutoff. Task 1 of the
+submission; the control model (pitch_control_forecast/graph_stack.py) also uses its forecast in its second stage.
 
 Acknowledgements: We used Claude Code to help fix the reading of the course kit's input (_is_kit_dict, _kit_arrays) and
-to write its tests (tests/test_forecast_model.py), and I validated the results by trying to evaluate the results on public data.
+to write its tests (tests/test_forecast_model.py), and I validated the results by trying to evaluate the results on
+public data. We also used Claude Code to help add the recent-event features (event_table, event_features), the Poisson
+model of the number of switches (ForecastModel.switches, poisson_median) and the reading of the weights and the flip
+threshold from forecast_weights.npz, and I validated the results by running and evaluating the metrics on the public data.
 
     model = ForecastModel(submission_dir)
     labels = model.predict(tracking)          # int array, shape (1000,), frame order preserved
@@ -10,11 +14,17 @@ How it works
   1. Label per frame. Logistic models give P(the side in possession at the cutoff still has the ball k frames later) for
      k = 25, 50, ..., 250 (1 s to 10 s). A frame gets the current side while that probability is >= 0.5, the other side
      otherwise; after 10 s the label reached at 10 s is held. Beyond 10 s nothing tested beats holding.
-  2. Number of switches. An ordinal logistic model gives the median number of label changes in the window. The sequence is
-     brought to that count with single-frame flips placed late in the window, where the label is least certain, so the
-     switch count is matched at a cost of one frame each.
-The weights are read from forecast_weights.json in submission_dir (written by the training notebook, Part P). Without that
-file, or when the input cannot be read, the model falls back to holding the last known label with two switches.
+     These models use the 50 features of compute_features and the recent events (event_features), and were trained on a
+     cutoff every second of every half.
+  2. Number of switches. The sequence is brought to a number of label changes: by merging its shortest segments, or
+     with single-frame flips placed late in the window, where the label is least certain, at a cost of one frame each.
+     The number is the median of a Poisson distribution whose rate a Poisson regression (log link) predicts from the
+     50 features; it was trained on the cutoffs with the ball in play over the 40 s before them.
+The weights are read from forecast_weights.npz in submission_dir, written by pipelines/possession.py (python3 main.py
+possession); the other ways of training it that were compared are in archived_experiments/possession_forecast/.
+They may set another flip threshold than 0.5 (labels_threshold). Without positions the label is held; without events
+their features take their training medians. Without the weights file, or when the input cannot be read, the model
+falls back to holding the last known label with two switches.
 
 `tracking` can be the course kit's dict of arrays (possession, active, ball, and home / away of shape (frames, players,
 2), over the half up to the cutoff), a pandas DataFrame in long format (one row per object and frame, as in the DFL
@@ -28,10 +38,11 @@ import json, os
 import numpy as np
 
 FPS, N_FUTURE = 25, 1000
+WEIGHTS_FILE = "forecast_weights.npz"
 VEL_LAG = 5  # frames between the two snapshots used for velocities (0.2 s)
 HIST_WINDOWS = (250, 1000, 3000)  # frames: 10 s, 40 s, 2 min
 GRID = tuple(range(25, 251, 25))  # horizons (frames) with their own model; the label at 250 is held afterwards
-MAX_SWITCHES = 9  # ordinal thresholds: P(switches > j) for j = 0 .. MAX_SWITCHES - 1
+SWITCHES = 2  # label changes of the fallback forecast: the median number in the training windows
 BALL_IDS = ("DFL-OBJ-0000XT", "BALL", "ball", "Ball")
 HIST_FEATURES = [
     "in_play",
@@ -88,10 +99,29 @@ GEO_FEATURES = [
     "opp_width",
 ]
 FEATURES = HIST_FEATURES + GEO_FEATURES
+EVENT_FEATURES = [
+    "e_log_since_last",
+    "e_last_own",
+    "e_last_play",
+    "e_last_tackle",
+    "e_last_claim",
+    "e_events_10s",
+    "e_own_plays_10s",
+    "e_opp_plays_10s",
+    "e_own_failed_plays_10s",
+    "e_opp_failed_plays_10s",
+    "e_own_tackles_won_10s",
+    "e_opp_tackles_won_10s",
+    "e_possession_changes_10s",
+]
+ALL_FEATURES = FEATURES + EVENT_FEATURES
+KIT_EVENT_FIELDS = ("event_time", "event_available_time", "event_type", "event_attributes", "home_ids", "away_ids")
+RECENT_S = 10.0  # seconds of events counted by event_features
+NO_EVENT_S = 600.0  # seconds since the last event when there is none
 
 
 # ----------------------------------------------------------------------------------------------------------------------
-# features for one cutoff (the training notebook calls the same function, so training and prediction cannot drift apart)
+# features for one cutoff (pipelines/possession.py trains on these functions, so training and prediction cannot differ)
 # ----------------------------------------------------------------------------------------------------------------------
 def _run_lengths_back(v):
     # lengths (frames) of the current run of equal values and of the two runs before it; 9999 where there is none
@@ -112,10 +142,10 @@ def attack_sign_home(home, away):
 
 def compute_features(lab, ip=None, bx=None, by=None, home_now=None, home_prev=None, away_now=None, away_prev=None):
     """Feature vector (order = FEATURES) for one cutoff.
-    lab: possession history up to and including the cutoff frame, 1 = home, 2 = away; ip: ball in play 0/1 (same length);
-    bx, by: ball position history (same length); *_now / *_prev: (players, 2) positions at the cutoff and VEL_LAG frames
-    earlier, NaN for players not on the pitch. Everything is seen from the side in possession at the cutoff ('own').
-    Geometry features are NaN when positions are not given."""
+    lab: possession history up to and including the cutoff frame, 1 = home, 2 = away; ip: ball in play 0/1 (same
+    length); bx, by: ball position history (same length); *_now / *_prev: (players, 2) positions at the cutoff and
+    VEL_LAG frames earlier, NaN for players not on the pitch. Everything is seen from the side in possession at the
+    cutoff ('own'). Geometry features are NaN when positions are not given."""
     f = dict.fromkeys(FEATURES, np.nan)
     lab = np.asarray(lab)
     n = len(lab)
@@ -214,6 +244,81 @@ def compute_features(lab, ip=None, bx=None, by=None, home_now=None, home_prev=No
     return np.array([f[c] for c in FEATURES], dtype=float)
 
 
+def event_table(tracking):
+    """One entry per event of the kit's dict `tracking`: time, available time, type, the side that acted (1 home,
+    2 away, 0 unknown; for a tackle its winner), whether a pass failed and whether a tackle changed possession. A
+    club is matched to its side through the events that name both a player and a club."""
+    sides = {player: 1 for player in tracking["home_ids"]} | {player: 2 for player in tracking["away_ids"]}
+    attributes = [json.loads(text) for text in tracking["event_attributes"]]
+    club_side = {}
+    for item in attributes:
+        if item.get("Player") in sides and "Team" in item:
+            club_side.setdefault(item["Team"], sides[item["Player"]])
+    acted = []
+    for item in attributes:
+        player, club = item.get("Winner", item.get("Player")), item.get("WinnerTeam", item.get("Team"))
+        acted.append(sides.get(player, club_side.get(club, 0)))
+    return {
+        "time": np.asarray(tracking["event_time"], float),
+        "available": np.asarray(tracking["event_available_time"], float),
+        "type": np.asarray(tracking["event_type"], str),
+        "side": np.array(acted, dtype=int),
+        "failed": np.array([item.get("Evaluation") == "unsuccessful" for item in attributes], dtype=bool),
+        "possession_change": np.array([item.get("PossessionChange") == "true" for item in attributes], dtype=bool),
+    }
+
+
+def event_features(events, cutoff_time, current):
+    """EVENT_FEATURES at `cutoff_time` (s) from event_table's `events`, seen from the side `current` (1 or 2) in
+    possession, using only the events that happened and were available by then (as the kit's history.prefix keeps
+    them): the time since the last event, who acted in it and its type, and counts over the last RECENT_S seconds."""
+    known = (events["time"] <= cutoff_time) & (events["available"] <= cutoff_time)
+    time, kind, side = events["time"][known], events["type"][known], events["side"][known]
+    failed, changed = events["failed"][known], events["possession_change"][known]
+    recent = time > cutoff_time - RECENT_S
+    own, opponent = side == current, side == 3 - current
+    plays, tackles = kind == "Play", kind == "TacklingGame"
+    last = int(np.argmax(time)) if len(time) else None
+    features = {
+        "e_log_since_last": np.log1p(cutoff_time - time[last] if last is not None else NO_EVENT_S),
+        "e_last_own": float(own[last]) if last is not None and side[last] else np.nan,
+        "e_last_play": float(last is not None and plays[last]),
+        "e_last_tackle": float(last is not None and tackles[last]),
+        "e_last_claim": float(last is not None and kind[last] == "BallClaiming"),
+        "e_events_10s": recent.sum(),
+        "e_own_plays_10s": (recent & plays & own).sum(),
+        "e_opp_plays_10s": (recent & plays & opponent).sum(),
+        "e_own_failed_plays_10s": (recent & plays & own & failed).sum(),
+        "e_opp_failed_plays_10s": (recent & plays & opponent & failed).sum(),
+        "e_own_tackles_won_10s": (recent & tackles & own).sum(),
+        "e_opp_tackles_won_10s": (recent & tackles & opponent).sum(),
+        "e_possession_changes_10s": (recent & tackles & changed).sum(),
+    }
+    return np.array([features[name] for name in EVENT_FEATURES], dtype=float)
+
+
+def feature_values(
+    lab,
+    ip=None,
+    bx=None,
+    by=None,
+    home_now=None,
+    home_prev=None,
+    away_now=None,
+    away_prev=None,
+    events=None,
+    cutoff_time=None,
+):
+    """{name: value} of ALL_FEATURES at the cutoff: compute_features' (arguments as there, `lab` without gaps) and
+    event_features' (`events` from event_table, `cutoff_time` in s); the event features are NaN without events."""
+    values = dict(zip(FEATURES, compute_features(lab, ip, bx, by, home_now, home_prev, away_now, away_prev)))
+    if events is not None and cutoff_time is not None:
+        values |= dict(zip(EVENT_FEATURES, event_features(events, cutoff_time, int(lab[-1]))))
+    else:
+        values |= dict.fromkeys(EVENT_FEATURES, np.nan)
+    return values
+
+
 # ----------------------------------------------------------------------------------------------------------------------
 # from probabilities to a sequence of 1,000 labels
 # ----------------------------------------------------------------------------------------------------------------------
@@ -221,13 +326,14 @@ def count_switches(seq):
     return int((seq[1:] != seq[:-1]).sum())
 
 
-def assemble_sequence(cur, p_same, n_switches, blip_len=1):
+def assemble_sequence(cur, p_same, n_switches, blip_len=1, threshold=0.5):
     """cur: label at the cutoff (1 or 2); p_same: P(same side) at each horizon of GRID; n_switches: target number of
-    adjacent-label changes inside the 1,000 frames. Returns the int array of labels."""
+    adjacent-label changes inside the 1,000 frames; the other side is predicted where p_same is below `threshold`.
+    Returns the int array of labels."""
     other = 3 - cur
     seq = np.full(N_FUTURE, cur, dtype=int)
     for i, k in enumerate(GRID):  # frames (k-25, k] take the decision at horizon k
-        if p_same[i] < 0.5:
+        if p_same[i] < threshold:
             seq[k - 25 : k] = other
     seq[GRID[-1] :] = seq[GRID[-1] - 1]  # hold after the last modelled horizon
     n_switches = int(max(0, min(n_switches, 40)))
@@ -246,6 +352,17 @@ def assemble_sequence(cur, p_same, n_switches, blip_len=1):
         if odd:
             seq[-blip_len:] = 3 - seq[-blip_len - 1]  # one more switch: flip the tail
     return seq
+
+
+def poisson_median(rate):
+    """The median of a Poisson distribution with mean `rate`: the smallest k with P(X <= k) >= 0.5."""
+    k, probability = 0, np.exp(-rate)
+    total = probability
+    while total < 0.5:
+        k += 1
+        probability *= rate / k  # P(X = k) from P(X = k - 1)
+        total += probability
+    return k
 
 
 # ----------------------------------------------------------------------------------------------------------------------
@@ -318,7 +435,8 @@ def _kit_arrays(tracking):
     tracking: dict with possession (T,) 1 = home, 2 = away, 0 = unavailable; active (T,) bool; ball (T, 2);
     home, away (T, P, 2), NaN for players off the pitch; coordinates in metres, pitch centre (0, 0).
     Returns the dict of arrays; possession 0 becomes NaN, which predict_from_arrays fills from the frames before.
-    Player positions VEL_LAG frames before the cutoff are None when the history is shorter than that."""
+    Player positions VEL_LAG frames before the cutoff are None when the history is shorter than that. The events
+    (event_table) and cutoff time are None when the dict does not hold them."""
     ball = np.asarray(tracking["ball"], float)
     home = np.asarray(tracking["home"], float)
     away = np.asarray(tracking["away"], float)
@@ -332,6 +450,8 @@ def _kit_arrays(tracking):
         "home_prev": home[previous] if previous >= 0 else None,
         "away_now": away[-1],
         "away_prev": away[previous] if previous >= 0 else None,
+        "events": event_table(tracking) if all(name in tracking for name in KIT_EVENT_FIELDS) else None,
+        "cutoff_time": float(tracking["cutoff_time"]) if "cutoff_time" in tracking else None,
     }
 
 
@@ -361,9 +481,8 @@ def parse_tracking(tracking):
     if c_half is not None:  # keep the half the cutoff is in
         df = df[(df[c_half] == df[c_half].iloc[-1]).to_numpy()]
     out = dict.fromkeys(["lab", "ip", "bx", "by", "home_now", "home_prev", "away_now", "away_prev"])
-    if (
-        c_obj is not None and c_x is not None and c_frame is not None
-    ):  # ---- long format: one row per object and frame ----
+    long_format = c_obj is not None and c_x is not None and c_frame is not None  # one row per object and frame
+    if long_format:
         c_side = _find(cols, ["side", "homeaway", "teamside", "ground", "team", "teamid"])
         obj = _lower(df[c_obj])
         side = _lower(df[c_side]) if c_side is not None else None
@@ -380,9 +499,7 @@ def parse_tracking(tracking):
         if side is not None and len(frames):
             pl, side, fr = df[~is_ball], side[~is_ball], df[c_frame].to_numpy()[~is_ball]
             t = frames[-1]
-            if not np.isin(
-                side[fr == t], ["home", "away"]
-            ).all():  # team ids instead of home / away: decide from the data
+            if not np.isin(side[fr == t], ["home", "away"]).all():  # team ids instead of home / away
                 side = _sides_from_data(pl, fr, side, ball, frames, out["lab"], c_x, c_y)
             now, prev, s_now = pl[fr == t], pl[fr == t - VEL_LAG], side[fr == t]
             prev_xy = prev.set_index(c_obj)[[c_x, c_y]]
@@ -390,7 +507,7 @@ def parse_tracking(tracking):
             xy = now[[c_x, c_y]].to_numpy(float)
             for s in ("home", "away"):
                 out[s + "_now"], out[s + "_prev"] = xy[s_now == s], prev_xy[s_now == s]
-    else:  # ---- wide format: one row per frame ----
+    else:  # wide format: one row per frame
         if c_frame is not None:
             df = df.sort_values(c_frame, kind="stable")
         out["lab"] = _to_label(df[c_poss].to_numpy()) if c_poss is not None else None
@@ -415,8 +532,8 @@ def parse_tracking(tracking):
 
 
 def _sides_from_data(pl, fr, team, ball, frames, lab, c_x, c_y):
-    # two team ids, no home / away column: the team whose player is nearest the ball when the label is 1 is the home team
-    # (referees and other ids are left out: the two ids with most objects at the last frame are the teams)
+    # two team ids, no home / away column: the team whose player is nearest the ball when the label is 1 is the home
+    # team (referees and other ids are left out: the two ids with most objects at the last frame are the teams)
     last = team[fr == frames[-1]]
     names, counts = np.unique(last[~np.isin(last, ["nan", "none", ""])], return_counts=True)
     ids = list(names[np.argsort(-counts)][:2])
@@ -450,22 +567,20 @@ def _sigmoid(z):
 
 
 class ForecastModel:
-    DEFAULT_SWITCHES = 2  # used only when no weights file is found
-
     def __init__(self, submission_dir=".", weights=None, blip_len=1, strict=False):
-        # strict=True re-raises errors met while reading `tracking` (for tests); by default predict() never fails
+        """`weights`: the arrays of WEIGHTS_FILE (labels_* for probabilities, count_* for switches, labels_threshold);
+        read from submission_dir when not given. strict=True re-raises errors met while reading `tracking` (for
+        tests); by default predict() never fails."""
         self.submission_dir = submission_dir
         self.blip_len = blip_len
         self.weights = weights
         self.strict = strict
         self.last_error = None
-        path = os.path.join(str(submission_dir), "forecast_weights.json")
+        path = os.path.join(str(submission_dir), WEIGHTS_FILE)
         if weights is None and os.path.exists(path):
-            with open(path) as fh:
-                self.weights = json.load(fh)
-        if self.weights is not None:  # lists -> arrays once
-            for block in ("full", "hist"):
-                self.weights[block] = {k: np.asarray(v, float) for k, v in self.weights[block].items()}
+            with np.load(path, allow_pickle=False) as stored:
+                self.weights = {name: stored[name] for name in stored.files}
+        self.threshold = float((self.weights or {}).get("labels_threshold", 0.5))  # flip threshold, 0.5 unless stored
 
     # -- the three levels of the interface: tracking -> arrays -> features -> labels --
     def predict(self, tracking):
@@ -479,36 +594,55 @@ class ForecastModel:
             return self._fallback(tracking)
 
     def predict_from_arrays(
-        self, lab, ip=None, bx=None, by=None, home_now=None, home_prev=None, away_now=None, away_prev=None
+        self,
+        lab,
+        ip=None,
+        bx=None,
+        by=None,
+        home_now=None,
+        home_prev=None,
+        away_now=None,
+        away_prev=None,
+        events=None,
+        cutoff_time=None,
     ):
         lab = np.asarray(lab, float)
         keep = ~np.isnan(lab)
         if not keep.any():
-            return assemble_sequence(1, np.ones(len(GRID)), self.DEFAULT_SWITCHES, self.blip_len)
+            return assemble_sequence(1, np.ones(len(GRID)), SWITCHES, self.blip_len)
         lab = _ffill(lab).astype(int)
-        x = compute_features(lab, ip, bx, by, home_now, home_prev, away_now, away_prev)
-        return self.predict_from_features(int(lab[-1]), x)
+        values = feature_values(lab, ip, bx, by, home_now, home_prev, away_now, away_prev, events, cutoff_time)
+        return self.predict_from_features(int(lab[-1]), values)
 
-    def predict_from_features(self, cur, x):
+    def predict_from_features(self, cur, values):
+        """The label sequence from the label `cur` at the cutoff and the {name: value} of feature_values."""
         if self.weights is None:
-            return assemble_sequence(cur, np.ones(len(GRID)), self.DEFAULT_SWITCHES, self.blip_len)
-        p_same, n_switches = self.probabilities(x)
-        return assemble_sequence(cur, p_same, n_switches, self.blip_len)
+            return assemble_sequence(cur, np.ones(len(GRID)), SWITCHES, self.blip_len)
+        return assemble_sequence(cur, self.probabilities(values), self.switches(values), self.blip_len, self.threshold)
 
-    def probabilities(self, x):
-        # P(same side) per GRID horizon and the median switch count; the 'hist' weights are used when positions are missing
-        x = np.asarray(x, float)
-        full = not np.isnan(x[len(HIST_FEATURES) :]).all()
-        w = self.weights["full"] if full else self.weights["hist"]
-        nf = len(w["fill"])
-        z = x[:nf].copy()
-        bad = np.isnan(z)
-        z[bad] = w["fill"][bad]
-        z = (z - w["mean"]) / w["sd"]
-        # without positions the history alone does not beat holding the last label, so only the switch count is modelled
-        p_same = _sigmoid(w["same_coef"] @ z + w["same_intercept"]) if full else np.ones(len(GRID))
-        p_more = np.minimum.accumulate(_sigmoid(w["count_coef"] @ z + w["count_intercept"]))
-        return p_same, int((p_more > 0.5).sum())
+    def probabilities(self, values):
+        """P(same side) at each horizon of GRID (the 'labels' models) from the {name: value} of feature_values.
+        Without positions the label is held (P = 1)."""
+        if all(np.isnan(values[name]) for name in GEO_FEATURES):
+            return np.ones(len(GRID))
+        return _sigmoid(self._linear("labels", values))
+
+    def switches(self, values):
+        """The number of label changes in the window, from the {name: value} of feature_values: the median of a
+        Poisson distribution with the rate the 'count' model (a Poisson regression) predicts."""
+        return poisson_median(np.exp(float(self._linear("count", values))))
+
+    def _linear(self, model, values):
+        # the linear score of each regression of `model` ('labels' or 'count') on its standardised features, missing
+        # ones filled with their training medians
+        w = {
+            name.removeprefix(model + "_"): value
+            for name, value in self.weights.items()
+            if name.startswith(model + "_")
+        }
+        x = np.array([values.get(name, np.nan) for name in w["features"]], dtype=float)
+        x = np.where(np.isnan(x), w["fill"], x)
+        return w["coef"] @ ((x - w["mean"]) / w["sd"]) + w["intercept"]
 
     def _fallback(self, tracking):
         cur = 1
@@ -520,4 +654,4 @@ class ForecastModel:
                 cur = int(lab[-1])
         except Exception:
             pass
-        return assemble_sequence(cur, np.ones(len(GRID)), self.DEFAULT_SWITCHES, self.blip_len)
+        return assemble_sequence(cur, np.ones(len(GRID)), SWITCHES, self.blip_len)

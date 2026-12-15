@@ -2,6 +2,15 @@
 
 The Knights of the Pandas Table team project for the MITxT 2.980x Sports Analytics course.
 
+## AI acknowledgement
+
+We used Claude (Claude Code) and ChatGPT while working on the code and brainstorming ideas. We wrote the course's AI
+policy into `AGENTS.md`, the instructions AI assistants follow in this repository, to help us avoid violating it: an
+assistant explains the code it writes, offers options and leaves the choices to us, reports only numbers from code
+that was actually run, leaves report and presentation wording to us, and reminds us to acknowledge its help. Every
+module written with AI help has its own Acknowledgements note at the top, saying what the AI helped with and how we
+validated the results.
+
 ## Setup
 
 Create a virtual environment and install the requirements:
@@ -141,13 +150,31 @@ snapshot every 5 s. It produces:
 
 ### Forecast → `outputs/forecast/`
 
-The control models of `pitch_control_forecast/`, scored as `pitch_control_forecast_specifications.md` scores them: the
-mean absolute error, in percentage points, of the home and away Voronoi control in four bands of the 40 s after a
-cutoff (0–10, 10–20, 20–30 and 30–40 s). Each model reads the spec's input fields up to the cutoff and returns the
-control at all 1000 frames after it; "hold" (the control at the cutoff, kept) is the reference. The models: the LQR
-(`lqr.py`, players steered towards their usual positions), gradient-boosted trees (`trees.py`) and a ridge
-regression (`ridge.py`), both on the control so far and possession, the trees also on each team's speed and
-acceleration. The cutoffs:
+The graph stack of `pitch_control_forecast/` (`graph_stack.py`, the control model we submit), scored as
+`forecast_specifications.md` scores it: the mean absolute error, in percentage points, of the home and away Voronoi
+control in four bands of the 40 s after a cutoff (0–10, 10–20, 20–30 and 30–40 s). It reads the spec's input fields up
+to the cutoff and returns the control at all 1000 frames after it; "hold" (the control at the cutoff, kept) is the
+reference. For the first 10 s it mixes four base models with weights of their own at every second, fitted on
+forecasts of matches the base models were not fitted on: a slow LQR (`lqr.py`, players steered towards their usual
+positions), a ridge regression (`ridge.py`) on the control so far, possession and the tactical features
+(`tactical_features.py`: the teams' last lines, lengths and widths, who is near and goal-side of the ball, how close
+the players mark, and the ownership of the pitch by the nearest players), graph positions (a graph network that
+corrects every player's change of position from the LQR, then the Voronoi control) and graph control (a graph network
+that forecasts the change of the control). Then a second-stage ridge (`second_stage.py`) on the history extended by
+that forecast and the possession model's (`possession_forecast/`), with the ball at the cutoff, a linear forecast of
+the ball 10 s later and the teams' positions 10 s later from the LQR (`positions.py`, turned towards the goal the home
+team attacks), with graph control blended in at 11–40 s with a weight per second. The graphs of the players and the
+ball come from `graph_features.py`, the networks' forecasts from `graph_network.py` (numpy only). Its `fit` takes the
+halves two per match, in order, and trains the networks with torch (`graph_training.py`), once without each match and
+once on all of them, a minute or two each; the graphs of every half and the trained networks are cached in
+`outputs/cache/graph_stack/`, keyed by the halves' contents, so refitting on the same matches reuses them. The
+possession model is not refitted, so if its weights were fitted on all six matches, its forecasts are in-sample for
+the held-out match. The models the graph stack replaced (the trees and "stack, then second-stage ridge with
+positions") are in `archived_experiments/pitch_control_forecast/models/`, with their weights; five earlier ways of
+joining the LQR, best over the first 10 s, and the ridge, best after them, are kept with their scores in
+`archived_experiments/pitch_control_forecast/lqr_then_ridge.ipynb`.
+
+The cutoffs:
 
 - "in play": leave one match out, every 5 s from 60 s into each half with the ball in play at the cutoff;
 - "uninterrupted": leave one match out, every 5 s with the ball in play for the 40 s before and the 40 s after the
@@ -157,22 +184,22 @@ acceleration. The cutoffs:
 
 The control at every frame of a half is computed once and cached in `outputs/cache/`. It produces:
 
-- `band_errors.csv`, `band_errors_by_match.csv`: the band errors of every model and set of cutoffs, pooled and per
-  held-out match.
-- `matches_won.csv`: in how many held-out matches each model beats each other one, per band.
+- `band_errors.csv`, `band_errors_by_match.csv`: the band errors of hold and the graph stack for every set of
+  cutoffs, pooled and per held-out match.
+- `matches_won.csv`: in how many held-out matches the graph stack beats hold, per band.
 - `public_windows.csv`: the band errors on the public windows, over both halves and per half.
 
-Then every model is fitted on all the matches and its weights written to `pitch_control_forecast/weights/`
-(`--weights` names another folder): `lqr.json`, the LQR's weight; `trees.pkl`, the tree models
-(a pickle: loading it needs the same scikit-learn version); and `ridge.npz`, the ridge's coefficients. `--skip-scoring` only fits and saves them, in about 2
-minutes once the control is cached. Each model is a `ControlModel`: `ControlModel()` is unfitted, and
-`ControlModel(folder)` loads the weights from `folder` itself: the grader passes the submission folder, where the
-packer puts them at the top level; in the repository, `ControlModel("pitch_control_forecast/weights")`.
+Then the graph stack is fitted on all the matches and its weights written to
+`pitch_control_forecast/weights/graph_stack.npz` (`--weights` names another folder): every part in one file (the
+networks' weights by layer, the ridges, the stack's and the blend's weights; no pickle). `--skip-scoring` only fits
+and saves it. `ControlModel()` is unfitted, and `ControlModel(folder)` loads the weights from `folder` itself: the
+grader passes the submission folder, where the packer puts them at the top level; in the repository,
+`ControlModel("pitch_control_forecast/weights")`.
 
 ## Submission → `submission/`, `submission.zip`
 
 ```bash
-python3 main.py submission --control lqr   # or trees, or ridge; --forecast and --event for the other two tasks
+python3 main.py submission --forecast logistic --control graph_stack --event logistic
 ```
 
 The packer builds the folder the course's grader loads (see the starting kit, `../starting_kit`). Each entry file
@@ -189,7 +216,8 @@ paths, then the starting kit's own ingestion and scoring on the public match (`-
 `../public_data`), run from a copy in a temporary folder so that nothing else can be imported. The packer prints the
 scores of the packed models and zips the folder (with the kit's `student.py package`) only if every check passes and
 all three entry files have a model; until then, the kit's examples stand in for the missing ones, for the check
-only. The public match is one of our six, so its scores are in-sample for models fitted on it (the trees and the ridge). To add a model, add a line to `MODELS`:
+only. The public match is one of our six, so its scores are in-sample for models fitted on it (the graph stack is
+fitted on all six). To add a model, add a line to `MODELS`:
 `"name": (source, [helper files], [weight files])`, paths relative to the repository root; the model must read its
 weights directly in the folder it is given.
 
@@ -217,17 +245,18 @@ python3 -m pitch_control.pitch_control_example --match J03WPY --time 6:00
 
 | Path | Contents |
 | --- | --- |
-| `main.py` | the entry point: download, per-match tables and the five pipelines |
+| `main.py` | the entry point: download, per-match tables, the five pipelines and the possession forecast's training |
 | `data_loading/` | download from the team's Drive folder; `read_match` (floodlight's DFL readers) |
 | `preprocessing/` | `restore_trajectories` (event-aided cleaning), `remove_speed_jumps` (the baseline's cleaning), roles of the DFL position codes, match clock, playing directions, goals and red cards, passes and where they ended |
 | `kinematics/` | velocity, acceleration, load ∫\|a\|² dt and distance, with single or double Savitzky-Golay smoothing |
 | `pitch_control/` | the pitch-control models, per-player areas, control at given points, and the video tool |
-| `pitch_control_forecast/` | control models that forecast the home and away Voronoi control at every frame of the 40 s after a cutoff from the spec's input fields: `fields.py` (what the models share), then one file per model, each a `ControlModel` with `fit`, `save` and `predict`; `weights/` holds their weights, fitted on all matches |
-| `shot_prediction/` | the shot model (task 3): `event_model.py`, an `EventModel` that recomputes the notebook's features from the spec's input and applies its logistic regression with numpy only; `shot_model_numpy.npz` (its weights) and `shot_model_manifest.json`, written by `Team_Tech2_Shots_Final_Handoff.ipynb` |
+| `pitch_control_forecast/` | the graph stack (`graph_stack.py`), the control model we submit: it forecasts the home and away Voronoi control at every frame of the 40 s after a cutoff from the spec's input fields. Its parts: `fields.py` (what they share), `lqr.py` and `ridge.py` (the LQR and the ridge regression), `tactical_features.py` and `positions.py` (features of where the players and the ball are), `graph_features.py` and `graph_network.py` (the graph networks' input and forecast, numpy only; trained with torch by `graph_training.py`) and `second_stage.py` (the stack's weights and the second stage's inputs, with the possession forecast of `possession_forecast/`); `weights/graph_stack.npz` holds its weights, fitted on all matches |
+| `possession_forecast/` | the possession forecast (task 1): `forecast_model.py`, a `ForecastModel` with numpy only (positions, possession history and recent events), and its weights `forecast_weights.npz`, written by `pipelines/possession.py`; the control model's second stage also uses its forecast |
+| `shot_prediction/` | the shot model (task 3): `event_model.py`, an `EventModel` that recomputes the notebook's features from the spec's input and applies its logistic regression with numpy only; `shot_model_numpy.npz` (its weights) and `shot_model_manifest.json`, written by `archived_experiments/shots_prediction/Team_Tech2_Shots_Final_Handoff.ipynb` |
 | `analysis/` | time windows, regression (OLS, clustered errors, leave-one-match-out) and figures |
-| `pipelines/` | the per-match tables (`match_tables.py`), then the baseline, the model, the comparison, the evaluation and the forecast; `submission.py` packs, checks and zips the submission |
+| `pipelines/` | the per-match tables (`match_tables.py`), then the baseline, the model, the comparison, the evaluation and the forecast; `possession.py` trains, scores and saves the possession forecast, on our matches in the kit's input format (`possession_data.py`, from the raw files); `submission.py` packs, checks and zips the submission |
 | `tests/` | checks of the pitch-control models, of the control forecasts, of the shot model's features, of the possession forecast's input, of the submission packer, and of the baseline against its published tables |
 | `submission/`, `submission.zip` | the packed submission (`python3 main.py submission`; git-ignored) |
 | `outputs/` | one folder per pipeline, `cache/` (git-ignored) and `baseline_published/` (the baseline's published tables) |
-| `archived_experiments/` | finished exploration notebooks, kept with their outputs; `pitch_control_forecast/` holds the control-forecasting ones (each moves to the repository root in its first code cell) |
+| `archived_experiments/` | finished exploration notebooks, kept with their outputs; `pitch_control_forecast/` holds the control-forecasting ones (each moves to the repository root in its first code cell), the control models the graph stack replaced (`models/`: `stack_then_ridge.py` and `trees.py`, with their weights and the LQR's and the ridge's in `models/weights/`) and the scripts of the control experiments, by experiment (`ball_lqr/`, `graph_models/`, `lqr_c/`, `second_stage_candidates/`, `second_stage_v2/`, `stack_then_ridge/`, `graph_stack_pipeline/`), whose data and outputs stay in `experiments/`; `shots_prediction/` holds the shot-model experiments: `shot_events_roles.ipynb` (recent events and carrier roles, not shipped), `find_rules.py` (shot and foul rules tested out of match) and the scripts they use (`build_inputs.py`, `build_events.py`, `compare.py`, `try_events_and_roles.py`), whose data and outputs stay in `experiments/`; `possession_forecast/` holds the possession-forecast experiments: `possession_experiments.ipynb` (tries variants of the label models), `compare_variants.py` (the training cutoffs, features, flip thresholds, regularisation and boosted trees compared, with the kinematics features of `candidate_features.py`), whose outputs stay in `experiments/`, and `Team_Tech_Final_Possession_forecast_08122026.ipynb` (the team's Colab notebook that trained the original model) |
 | `Model outputs/` | outputs of the team's original model notebook, for reference (not used by the code) |

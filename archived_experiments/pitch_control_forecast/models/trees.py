@@ -50,6 +50,17 @@ class ControlModel:
         ]
         return self
 
+    @classmethod
+    def from_state(cls, state: dict) -> Self:
+        """A model of this class with the tree models `state` holds, as `state` returns them."""
+        model = cls()
+        model.models = state["models"]
+        return model
+
+    def state(self) -> dict:
+        """The fitted tree models, for a model that keeps its parts' weights in one file (from_state reads them)."""
+        return {"models": self.models}
+
     def save(self, submission_dir: PathLike) -> None:
         """Write the fitted tree models to submission_dir/WEIGHTS_FILE, where ControlModel(submission_dir) reads
         them."""
