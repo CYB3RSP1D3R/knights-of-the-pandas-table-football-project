@@ -1,10 +1,11 @@
-"""Possession forecast: Home (1) or Away (2) for each of the next 1,000 frames after the cutoff.
+"""Possession forecast: Home (1) or Away (2) for each of the next 1,000 frames after the cutoff. Task 1 of the
+submission; the control model (pitch_control_forecast/graph_stack.py) also uses its forecast in its second stage.
 
 Acknowledgements: We used Claude Code to help fix the reading of the course kit's input (_is_kit_dict, _kit_arrays) and
 to write its tests (tests/test_forecast_model.py), and I validated the results by trying to evaluate the results on
 public data. We also used Claude Code to help add the recent-event features (event_table, event_features), the Poisson
 model of the number of switches (ForecastModel.switches, poisson_median) and the reading of the weights and the flip
-threshold from forecast_weights.npz, and I validated the results by running and evaluating the metrics on a public data.
+threshold from forecast_weights.npz, and I validated the results by running and evaluating the metrics on the public data.
 
     model = ForecastModel(submission_dir)
     labels = model.predict(tracking)          # int array, shape (1000,), frame order preserved
@@ -20,10 +21,10 @@ How it works
      The number is the median of a Poisson distribution whose rate a Poisson regression (log link) predicts from the
      50 features; it was trained on the cutoffs with the ball in play over the 40 s before them.
 The weights are read from forecast_weights.npz in submission_dir, written by pipelines/possession.py (python3 main.py
-possession), which also compares this choice with others. They may set another flip threshold than 0.5
-(labels_threshold). Without positions the label is held; without events their features take their training
-medians. Without the weights file, or when the input cannot be read, the model falls back to holding the last known
-label with two switches.
+possession); the other ways of training it that were compared are in archived_experiments/possession_forecast/.
+They may set another flip threshold than 0.5 (labels_threshold). Without positions the label is held; without events
+their features take their training medians. Without the weights file, or when the input cannot be read, the model
+falls back to holding the last known label with two switches.
 
 `tracking` can be the course kit's dict of arrays (possession, active, ball, and home / away of shape (frames, players,
 2), over the half up to the cutoff), a pandas DataFrame in long format (one row per object and frame, as in the DFL
@@ -120,7 +121,7 @@ NO_EVENT_S = 600.0  # seconds since the last event when there is none
 
 
 # ----------------------------------------------------------------------------------------------------------------------
-# features for one cutoff (the training notebook calls the same function, so training and prediction cannot drift apart)
+# features for one cutoff (pipelines/possession.py trains on these functions, so training and prediction cannot differ)
 # ----------------------------------------------------------------------------------------------------------------------
 def _run_lengths_back(v):
     # lengths (frames) of the current run of equal values and of the two runs before it; 9999 where there is none
@@ -141,10 +142,10 @@ def attack_sign_home(home, away):
 
 def compute_features(lab, ip=None, bx=None, by=None, home_now=None, home_prev=None, away_now=None, away_prev=None):
     """Feature vector (order = FEATURES) for one cutoff.
-    lab: possession history up to and including the cutoff frame, 1 = home, 2 = away; ip: ball in play 0/1 (same length);
-    bx, by: ball position history (same length); *_now / *_prev: (players, 2) positions at the cutoff and VEL_LAG frames
-    earlier, NaN for players not on the pitch. Everything is seen from the side in possession at the cutoff ('own').
-    Geometry features are NaN when positions are not given."""
+    lab: possession history up to and including the cutoff frame, 1 = home, 2 = away; ip: ball in play 0/1 (same
+    length); bx, by: ball position history (same length); *_now / *_prev: (players, 2) positions at the cutoff and
+    VEL_LAG frames earlier, NaN for players not on the pitch. Everything is seen from the side in possession at the
+    cutoff ('own'). Geometry features are NaN when positions are not given."""
     f = dict.fromkeys(FEATURES, np.nan)
     lab = np.asarray(lab)
     n = len(lab)
@@ -480,9 +481,8 @@ def parse_tracking(tracking):
     if c_half is not None:  # keep the half the cutoff is in
         df = df[(df[c_half] == df[c_half].iloc[-1]).to_numpy()]
     out = dict.fromkeys(["lab", "ip", "bx", "by", "home_now", "home_prev", "away_now", "away_prev"])
-    if (
-        c_obj is not None and c_x is not None and c_frame is not None
-    ):  # ---- long format: one row per object and frame ----
+    long_format = c_obj is not None and c_x is not None and c_frame is not None  # one row per object and frame
+    if long_format:
         c_side = _find(cols, ["side", "homeaway", "teamside", "ground", "team", "teamid"])
         obj = _lower(df[c_obj])
         side = _lower(df[c_side]) if c_side is not None else None
@@ -499,9 +499,7 @@ def parse_tracking(tracking):
         if side is not None and len(frames):
             pl, side, fr = df[~is_ball], side[~is_ball], df[c_frame].to_numpy()[~is_ball]
             t = frames[-1]
-            if not np.isin(
-                side[fr == t], ["home", "away"]
-            ).all():  # team ids instead of home / away: decide from the data
+            if not np.isin(side[fr == t], ["home", "away"]).all():  # team ids instead of home / away
                 side = _sides_from_data(pl, fr, side, ball, frames, out["lab"], c_x, c_y)
             now, prev, s_now = pl[fr == t], pl[fr == t - VEL_LAG], side[fr == t]
             prev_xy = prev.set_index(c_obj)[[c_x, c_y]]
@@ -509,7 +507,7 @@ def parse_tracking(tracking):
             xy = now[[c_x, c_y]].to_numpy(float)
             for s in ("home", "away"):
                 out[s + "_now"], out[s + "_prev"] = xy[s_now == s], prev_xy[s_now == s]
-    else:  # ---- wide format: one row per frame ----
+    else:  # wide format: one row per frame
         if c_frame is not None:
             df = df.sort_values(c_frame, kind="stable")
         out["lab"] = _to_label(df[c_poss].to_numpy()) if c_poss is not None else None
@@ -534,8 +532,8 @@ def parse_tracking(tracking):
 
 
 def _sides_from_data(pl, fr, team, ball, frames, lab, c_x, c_y):
-    # two team ids, no home / away column: the team whose player is nearest the ball when the label is 1 is the home team
-    # (referees and other ids are left out: the two ids with most objects at the last frame are the teams)
+    # two team ids, no home / away column: the team whose player is nearest the ball when the label is 1 is the home
+    # team (referees and other ids are left out: the two ids with most objects at the last frame are the teams)
     last = team[fr == frames[-1]]
     names, counts = np.unique(last[~np.isin(last, ["nan", "none", ""])], return_counts=True)
     ids = list(names[np.argsort(-counts)][:2])
@@ -570,9 +568,9 @@ def _sigmoid(z):
 
 class ForecastModel:
     def __init__(self, submission_dir=".", weights=None, blip_len=1, strict=False):
-        """`weights`: the arrays of WEIGHTS_FILE (labels_*, see probabilities); read from
-        submission_dir when not given. strict=True re-raises errors met while reading `tracking` (for tests); by
-        default predict() never fails."""
+        """`weights`: the arrays of WEIGHTS_FILE (labels_* for probabilities, count_* for switches, labels_threshold);
+        read from submission_dir when not given. strict=True re-raises errors met while reading `tracking` (for
+        tests); by default predict() never fails."""
         self.submission_dir = submission_dir
         self.blip_len = blip_len
         self.weights = weights
@@ -635,7 +633,8 @@ class ForecastModel:
         return poisson_median(np.exp(float(self._linear("count", values))))
 
     def _linear(self, model, values):
-        # one linear score per logistic model of `model`: its features (missing ones filled), standardised
+        # the linear score of each regression of `model` ('labels' or 'count') on its standardised features, missing
+        # ones filled with their training medians
         w = {
             name.removeprefix(model + "_"): value
             for name, value in self.weights.items()

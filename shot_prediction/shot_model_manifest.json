@@ -30,12 +30,17 @@
     "possessor_role"
   ],
   "decision_threshold": 0.5,
-  "foul_policy": "Not modeled. Team chooses 0 (no foul) or 2 (abstain).",
+  "foul_policy": "Not modelled: event_model.py always answers 0 (no foul).",
   "official_points": {
     "correct": 3,
     "incorrect": -1,
     "abstain": 0
   },
   "numpy_weights": "shot_model_numpy.npz",
-  "deployment_status": "Requires history-only Codabench feature adapter; not deployable unchanged"
+  "deployment_status": "Deployed by shot_prediction/event_model.py, which recomputes the features from the spec's input",
+  "training_notebook": "archived_experiments/shots_prediction/Team_Tech2_Shots_Final_Handoff.ipynb",
+  "acknowledgements": [
+    "Madi used ChatGPT to help with building the model in the training notebook, and validated the results by running on the public data.",
+    "Stanislav used Claude Code to help with converting the notebook's features into shot_prediction/event_model.py, and I validated the results by running on the public data."
+  ]
 }

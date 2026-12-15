@@ -1,13 +1,19 @@
 """Shot and foul decisions for the 30 s after a cutoff (task 3 of forecast_specifications.md).
 
-The shot decision comes from the model of Team_Tech2_Shots_Final_Handoff.ipynb: a logistic regression on the ball, its
+Acknowledgements: Madi used ChatGPT to help with building the model in the training notebook, and
+validated the results by running on the public data. Stanislav used Claude Code to help with converting
+the notebook's features into this numpy-only module, and validated the results by running on the public data.
+
+The shot decision comes from the model of the training notebook,
+archived_experiments/shots_prediction/Team_Tech2_Shots_Final_Handoff.ipynb: a logistic regression on the ball, its
 carrier and the pitch control at the cutoff, fitted on our six matches and applied here with numpy only (the grader
 installs nothing else). Its features are recomputed from the spec's input with the notebook's definitions. What the
 input does not hold is replaced as follows:
 - half: from the DFL frame number, which starts at SECOND_HALF_FIRST_FRAME in the second half;
 - attacking direction: the team whose players stood further left on average over the history attacks to the right;
 - goalkeepers, which the pitch control leaves out: the player of each team deepest on average over the history;
-- carrier's role: CARRIER_ROLE, as the input has no position codes; in training it meant no carrier near the ball;
+- carrier's role: CARRIER_ROLE, as the input has no position codes; in training it meant no carrier within 2.5 m of
+  the ball, or a substitute without a position code;
 - ball height: missing, so the model fills in its training median, as for any missing feature.
 Fouls are not modelled: the foul decision is always FOUL_DECISION.
 """
@@ -19,8 +25,8 @@ from pathlib import Path
 import numpy as np
 
 WEIGHTS_FILE = "shot_model_numpy.npz"  # in the folder given: the submission's top level, as the grader expects
-# A decision earns 3 points if right and -1 if wrong, abstaining (2) earns 0: "no foul" gains on average unless a
-# foul follows in at least 3 of 4 windows.
+# A decision earns 3 points if right, -1 if wrong and 0 if abstaining (2): "no foul" earns the most on average while
+# fouls follow fewer than half of the windows (15.5% of our training cutoffs).
 FOUL_DECISION = 0
 FRAMERATE = 25
 FRAME_S = 1 / FRAMERATE
