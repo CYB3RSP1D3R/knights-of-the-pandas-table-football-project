@@ -10,7 +10,7 @@ kit's example for the check only.
 The public match (J03WMX) is one of the six matches our weights were fitted on, so its scores are in-sample.
 
 Example (from the repository root):
-    python3 main.py submission --control lqr
+    python3 main.py submission --forecast logistic --control graph_stack --event logistic
 """
 
 import argparse
@@ -38,12 +38,27 @@ CONTROL_HELPERS = [
 ]
 MODELS = {  # entry file the grader loads -> {model: (its source, its helper files, its weight files)}
     "forecast_model.py": {
-        "logistic": ("possession_forecast/forecast_model.py", [], ["possession_forecast/forecast_weights.json"]),
+        "logistic": ("possession_forecast/forecast_model.py", [], ["possession_forecast/forecast_weights.npz"]),
     },
     "control_model.py": {
-        "lqr": ("pitch_control_forecast/lqr.py", CONTROL_HELPERS, ["pitch_control_forecast/weights/lqr.json"]),
-        "trees": ("pitch_control_forecast/trees.py", CONTROL_HELPERS, ["pitch_control_forecast/weights/trees.pkl"]),
-        "ridge": ("pitch_control_forecast/ridge.py", CONTROL_HELPERS, ["pitch_control_forecast/weights/ridge.npz"]),
+        "graph_stack": (
+            "pitch_control_forecast/graph_stack.py",
+            [
+                *CONTROL_HELPERS,
+                "pitch_control_forecast/lqr.py",
+                "pitch_control_forecast/ridge.py",
+                "pitch_control_forecast/positions.py",
+                "pitch_control_forecast/second_stage.py",
+                "pitch_control_forecast/tactical_features.py",
+                "pitch_control_forecast/graph_features.py",
+                "pitch_control_forecast/graph_network.py",
+                "possession_forecast/forecast_model.py",
+            ],
+            [
+                "pitch_control_forecast/weights/graph_stack.npz",
+                "possession_forecast/forecast_weights.npz",
+            ],
+        ),
     },
     "event_model.py": {
         "logistic": ("shot_prediction/event_model.py", [], ["shot_prediction/shot_model_numpy.npz"]),
@@ -80,10 +95,13 @@ def build(folder: Path, chosen: dict[str, str | None]) -> None:
     its helper files at their paths and its weight files at the top level. An existing `folder` is replaced only if it
     holds an entry file."""
     picked = [MODELS[entry][model] for entry, model in chosen.items() if model is not None]
-    weight_names = [Path(file).name for _, _, weights in picked for file in weights]
-    clashes = sorted({name for name in weight_names if weight_names.count(name) > 1})
+    sources = {}  # name at the top level -> the repository files that would go there
+    for _, _, weights in picked:
+        for file in weights:
+            sources.setdefault(Path(file).name, set()).add(file)
+    clashes = sorted(name for name, files in sources.items() if len(files) > 1)
     if clashes:
-        raise SystemExit(f"weight files with the same name at the top level: {', '.join(clashes)}")
+        raise SystemExit(f"different weight files with the same name at the top level: {', '.join(clashes)}")
     if folder.exists():
         if (folder / ".git").exists() or not any((folder / entry).is_file() for entry in MODELS):
             raise SystemExit(f"{folder} exists and is not a submission folder: left as it is")

@@ -6,10 +6,12 @@
     python3 main.py model --window 15    # the model                              -> outputs/model/
     python3 main.py comparison           # the model against the baseline         -> outputs/comparison/
     python3 main.py evaluation           # the pitch-control models evaluated     -> outputs/evaluation/
-    python3 main.py forecast             # the control models scored and saved    -> outputs/forecast/
-                                         #   (their weights -> pitch_control_forecast/weights/)
+    python3 main.py forecast             # the graph stack scored and saved       -> outputs/forecast/
+                                         #   (its weights -> pitch_control_forecast/weights/)
     python3 main.py all                  # download, then the five pipelines, in this order
-    python3 main.py submission --control lqr  # the submission, checked and zipped -> submission/, submission.zip
+    python3 main.py possession           # the possession model scored and saved  -> outputs/possession/
+                                         #   (its weights -> possession_forecast/forecast_weights.npz)
+    python3 main.py submission --control graph_stack  # checked and zipped -> submission/, submission.zip
 
 Every command has the options of its module (python3 main.py model --help); the modules also run on their own,
 e.g. python3 -m pipelines.model.
@@ -20,7 +22,7 @@ import sys
 
 from data_loading.load_full_dataset import extract_full_dataset
 from data_loading.util import DATA_FOLDER, DRIVE_FOLDER_URL
-from pipelines import baseline, comparison, evaluation, forecast, model, submission
+from pipelines import baseline, comparison, evaluation, forecast, model, possession, submission
 from pipelines.common import add_data_arguments, matches
 from pipelines.match_tables import load_tables, sanity_report
 
@@ -67,6 +69,13 @@ def main() -> None:
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
     submission.add_arguments(pack)
+    train = commands.add_parser(
+        "possession",
+        help=possession.__doc__.splitlines()[0],
+        description=possession.__doc__,
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+    )
+    possession.add_arguments(train)
     args = parser.parse_args()
 
     if args.command == "download":
@@ -83,6 +92,8 @@ def main() -> None:
             module.run(_module_args(module, _shared_argv(args)))
     elif args.command == "submission":
         submission.run(args)
+    elif args.command == "possession":
+        possession.run(args)
     else:
         PIPELINES[args.command].run(args)
 

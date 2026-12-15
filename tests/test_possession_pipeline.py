@@ -1,4 +1,4 @@
-"""Checks of the comparison of ways to train the possession forecast (pipelines/possession.py) on synthetic input."""
+"""Checks of the possession forecast's training and scoring (pipelines/possession.py) on synthetic input."""
 
 import json
 
@@ -60,13 +60,14 @@ def test_assemble_sequence_flips_below_the_threshold():
 
 
 def synthetic_table(rows: int) -> pd.DataFrame:
-    """A training table with random features and targets, every row in every population and a grader's window."""
+    """A training table with random features and targets, every row a cutoff of every kind (label and count models'
+    training cutoffs, grader's window)."""
     rng = np.random.default_rng(0)
     table = pd.DataFrame(rng.normal(size=(rows, len(fm.ALL_FEATURES))), columns=fm.ALL_FEATURES)
     table[fm.GEO_FEATURES[0]] += 1  # positions known
     for k in fm.GRID:
         table[f"same_{k}"] = (rng.random(rows) < 0.3 + 0.5 * (table["d_diff"] > 0)).astype(int)
-    flags = {flag: True for flag in possession.POPULATIONS.values()}
+    flags = {flag: True for flag in ("on_grid", "graders", "in_play_before")}
     return table.assign(label=rng.integers(1, 3, rows), n_switches=rng.poisson(2.8, rows), **flags)
 
 
@@ -75,14 +76,12 @@ def test_poisson_median_matches_scipy():
         assert fm.poisson_median(rate) == poisson.median(rate)
 
 
-def test_saved_weights_give_the_pipelines_sequences():
+def test_fitted_weights_drive_the_model():
     table = synthetic_table(400)
-    variant = possession.SUBMITTED._replace(threshold=0.6)
-    fitted = possession.fit_variant(table, variant)
-    rows = table.head(50)
-    p_same, counts = possession.probabilities(fitted, rows), possession.switch_counts(fitted, rows)
-    expected = possession.sequences(rows["label"].to_numpy(), p_same, counts, 0.6)
-    model = fm.ForecastModel(weights=fitted.weights)
+    weights = possession.fit_weights(table, threshold=0.6)
+    model = fm.ForecastModel(weights=weights)
     assert model.threshold == 0.6
-    got = [model.predict_from_features(row["label"], row) for row in rows.to_dict("records")]
-    np.testing.assert_array_equal(got, expected)
+    assert list(weights["labels_features"]) == possession.LABEL_FEATURES
+    rows = table.head(50)
+    counts = [model.switches(row) for row in rows.to_dict("records")]
+    np.testing.assert_array_equal(possession.changes_per_window(possession.forecasts(weights, rows)), counts)
