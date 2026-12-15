@@ -1,4 +1,4 @@
-"""Candidate features for the possession forecast that are compared in pipelines.possession but not used by
+"""Candidate features for the possession forecast that are compared in compare_variants.py but not used by
 forecast_model.py (the event features, which it uses, are in forecast_model.py). Computed from the kit's input up to the
 cutoff and seen from the side in possession there ('own'), as in forecast_model.compute_features.
 
