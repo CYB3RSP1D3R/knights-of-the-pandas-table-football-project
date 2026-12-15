@@ -1,6 +1,10 @@
-"""What both control models compute from the spec's input fields (pitch_control_forecast_specifications.md): the
-Voronoi control, kinematics at the cutoff and forecasts at every frame. It goes into the submission with the models, so
-it imports nothing from the training code (pipelines.forecast builds the fields from our matches)."""
+"""What the graph stack's parts compute from the spec's input fields (forecast_specifications.md): the Voronoi control,
+kinematics at the cutoff, the control features, the training cutoffs and forecasts at every frame. It goes into the
+submission, so it imports nothing from the training code (pipelines.forecast builds the fields from our matches).
+
+Acknowledgements: We used Claude Code to help write these computations (history, training_cutoffs, training_rows,
+control_features, home_control, every_frame, end_weights, kinematics_at), and we validated the results by
+running the code and checking numerical results."""
 
 import numpy as np
 import pandas as pd
@@ -14,7 +18,7 @@ from pitch_control.pitch_control_models import voronoi_areas
 FRAMERATE = 25
 FORECAST_FRAMES = 1000  # row 0 is the cutoff + 0.04 s, row 999 the cutoff + 40 s
 FRAME_TIMES_S = np.arange(1, FORECAST_FRAMES + 1) / FRAMERATE
-PER_FRAME_FIELDS = ("home", "away", "possession", "active", "control")
+PER_FRAME_FIELDS = ("home", "away", "ball", "possession", "active", "control")
 CELL_M = 1.0  # Voronoi cells of 1 m, as the pipeline's
 EVEN_CONTROL = 0.5
 MIN_HISTORY_S = 60  # the first training cutoff of a half

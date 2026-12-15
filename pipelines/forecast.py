@@ -1,15 +1,15 @@
-"""The control forecasting models (pitch_control_forecast) scored as pitch_control_forecast_specifications.md scores
-them: the mean absolute error, in percentage points, of the home and away control in four bands of the 40 s after a
-cutoff. "hold" (the control at the cutoff, kept) is the reference.
+"""The control model, the graph stack (pitch_control_forecast), scored as forecast_specifications.md scores it: the
+mean absolute error, in percentage points, of the home and away control in four bands of the 40 s after a cutoff.
+"hold" (the control at the cutoff, kept) is the reference.
 
 Three sets of cutoffs:
 - "in play": leave one match out, every 5 s from 60 s into each half with the ball in play at the cutoff, as in
-  spec_fields_forecasting.ipynb;
+  archived_experiments/pitch_control_forecast/spec_fields_forecasting.ipynb;
 - "uninterrupted": leave one match out, every 5 s with the ball in play over the 40 s before and the 40 s after the
   cutoff, as in the public windows;
 - "public windows": the windows of the public data (task 2), with the models trained on every match but its own.
 
-Then every model is fitted on all the matches and its weights saved to the --weights folder (default
+Then the graph stack is fitted on all the matches and its weights saved to the --weights folder (default
 pitch_control_forecast/weights/), where pipelines.submission copies them from; --skip-scoring does only that.
 
 Example (from the repository root):
@@ -28,7 +28,7 @@ import pandas as pd
 from data_loading.util import DATA_FOLDER
 from pipelines.common import add_common_arguments, matches, save
 from pipelines.match_tables import CACHE, MODEL, prepare_match
-from pitch_control_forecast import lqr, ridge, trees
+from pitch_control_forecast import graph_stack
 from pitch_control_forecast.fields import (
     FORECAST_FRAMES,
     FRAMERATE,
@@ -44,7 +44,7 @@ PUBLIC_DATA = Path("..") / "public_data"
 WEIGHTS_FOLDER = Path("pitch_control_forecast") / "weights"
 EVERY_S = 5
 BANDS = {"0-10 s": (0, 250), "10-20 s": (250, 500), "20-30 s": (500, 750), "30-40 s": (750, 1000)}  # forecast rows
-MODELS = {"LQR, kinematics": lqr.ControlModel, "trees + kinematics": trees.ControlModel, "ridge": ridge.ControlModel}
+MODELS = {"graph stack": graph_stack.ControlModel}  # slow: trains graph networks (cached in outputs/cache/)
 CUTOFF_SETS = ("in play", "uninterrupted")
 PRINTED = ("band_errors", "matches_won", "public_windows")
 
@@ -71,7 +71,7 @@ def match_fields(
     match: str, data_folder: PathLike = DATA_FOLDER, cache: PathLike = CACHE, overwrite: bool = False
 ) -> dict[str, dict]:
     """{half: fields} of one match in the spec's format, as far as the models read it: home and away (frames, players,
-    2) positions as DFL gives them (not turned), possession (1 home, 2 away, 0 unknown), active (ball in play),
+    2) and ball (frames, 2) positions as DFL gives them (not turned), possession (1 home, 2 away, 0 unknown), active (ball in play),
     control (frames, 2) home and away Voronoi control, and pitch_bounds. The control is computed once and cached
     (again with `overwrite`)."""
     match_data, positions, _, _ = prepare_match(match, MODEL, data_folder)
@@ -83,6 +83,7 @@ def match_fields(
         fields = {
             "home": home,
             "away": away,
+            "ball": teams["Ball"].xy.reshape(len(teams["Ball"]), 2),
             "possession": np.where(np.isin(possession, (1, 2)), possession, 0).astype(np.int8),
             "active": match_data.ballstatus[half].code == 1,
             "framerate": FRAMERATE,
@@ -155,7 +156,7 @@ def leave_one_match_out(halves: dict[tuple[str, str], dict]) -> pd.DataFrame:
 
 def summaries(errors: pd.DataFrame) -> dict[str, pd.DataFrame]:
     """The band errors of every set of cutoffs and forecaster, pooled and by held-out match, and in how many
-    held-out matches each model beats each other one."""
+    held-out matches each model beats hold and each other model."""
     pooled, by_match = [], []
     for cutoff_set in CUTOFF_SETS:
         chosen = errors[errors[cutoff_set]]
@@ -165,7 +166,7 @@ def summaries(errors: pd.DataFrame) -> dict[str, pd.DataFrame]:
     pooled, by_match = pd.concat(pooled).reset_index(), pd.concat(by_match).reset_index()
     by_model = {name: table.set_index(["cutoffs", "match"])[list(BANDS)] for name, table in by_match.groupby("model")}
     won = []
-    for first, second in combinations(MODELS, 2):
+    for first, second in combinations([*MODELS, "hold"], 2):
         pair = (by_model[first] < by_model[second]).groupby("cutoffs").sum().reset_index()
         pair.insert(1, "comparison", f"held-out matches where {first} beats {second}")
         won.append(pair)

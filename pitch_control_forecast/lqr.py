@@ -1,5 +1,10 @@
 """LQR control model: steers every player from their smoothed position and velocity at the cutoff towards their usual
-position, and forecasts the home Voronoi control of where the players get to."""
+position, and forecasts the home Voronoi control of where the players get to. In the graph stack, a slow LQR is one of
+the base models, graph positions corrects an LQR's changes of position, and the second stage reads the teams' shape
+from the positions of the LQR whose weight `fit` chooses.
+
+Acknowledgements: We used Claude Code to help write the LQR (ControlModel, player_state, team_state, transitions,
+steer), and we validated the results by running the model and by running on the data data."""
 
 import json
 from functools import cache
@@ -25,7 +30,7 @@ KNOTS_S = np.arange(1, 41)  # forecast once a second; every_frame fills the fram
 WEIGHTS = (1e-5, 1e-4, 1e-3, 1e-2, 1e-1)  # tried by fit: cost of 1 m² of position error against 1 (m/s²)², per frame
 FIT_EVERY_S = 5
 DEFAULT_WEIGHT = 1e-4  # the weight of an unfitted model: the one fit chose on all our matches
-WEIGHTS_FILE = "lqr.json"  # in the folder given: the submission's top level, as the grader expects
+WEIGHTS_FILE = "lqr.json"  # in the folder given to save, where ControlModel(folder) reads it
 MIN_HISTORY_S = 300  # seconds a player needs in the half for a usual position; before that, they aim where they are
 
 
@@ -55,6 +60,17 @@ class ControlModel:
                     weight_errors.append(error[np.isfinite(error)])
         self.weight = min(WEIGHTS, key=lambda weight: np.concatenate(errors[weight]).mean())
         return self
+
+    @classmethod
+    def from_state(cls, state: dict) -> Self:
+        """A model of this class with the weights `state` holds, as `state` returns them."""
+        model = cls()
+        model.weight = state["weight"]
+        return model
+
+    def state(self) -> dict:
+        """The fitted weights, for a model that keeps its parts' weights in one file (from_state reads them)."""
+        return {"weight": self.weight}
 
     def save(self, submission_dir: PathLike) -> None:
         """Write the fitted weight to submission_dir/WEIGHTS_FILE, where ControlModel(submission_dir) reads it."""
