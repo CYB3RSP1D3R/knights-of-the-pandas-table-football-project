@@ -14,8 +14,8 @@ How it works
   1. Label per frame. Logistic models give P(the side in possession at the cutoff still has the ball k frames later) for
      k = 25, 50, ..., 250 (1 s to 10 s). A frame gets the current side while that probability is >= 0.5, the other side
      otherwise; after 10 s the label reached at 10 s is held. Beyond 10 s nothing tested beats holding.
-     These models use the 50 features of compute_features and the recent events (event_features), and were trained on a
-     cutoff every second of every half.
+     These models use the 50 features of compute_features, the recent events (event_features) and whether the side in
+     possession is the home side (own_is_home), and were trained on a cutoff every second of every half.
   2. Number of switches. The sequence is brought to a number of label changes: by merging its shortest segments, or
      with single-frame flips placed late in the window, where the label is least certain, at a cost of one frame each.
      The number is the median of a Poisson distribution whose rate a Poisson regression (log link) predicts from the
@@ -99,22 +99,36 @@ GEO_FEATURES = [
     "opp_width",
 ]
 FEATURES = HIST_FEATURES + GEO_FEATURES
-EVENT_FEATURES = [
-    "e_log_since_last",
-    "e_last_own",
-    "e_last_play",
-    "e_last_tackle",
-    "e_last_claim",
-    "e_events_10s",
-    "e_own_plays_10s",
-    "e_opp_plays_10s",
-    "e_own_failed_plays_10s",
-    "e_opp_failed_plays_10s",
-    "e_own_tackles_won_10s",
-    "e_opp_tackles_won_10s",
-    "e_possession_changes_10s",
-]
-ALL_FEATURES = FEATURES + EVENT_FEATURES
+LAST_EVENT_TYPES = {
+    "Play": "play",
+    "TacklingGame": "tackle",
+    "OtherBallAction": "other",
+    "BallClaiming": "claim",
+    "ShotAtGoal": "shot",
+}
+LAST_EVENT_FEATURES = [f"e_last_{short}_{side}" for short in LAST_EVENT_TYPES.values() for side in ("own", "opp")]
+LAST_PASS_FAILED_FEATURES = [f"e_last_play_{side}_failed" for side in ("own", "opp")]
+EVENT_FEATURES = (
+    [
+        "e_log_since_last",
+        "e_last_own",
+        "e_last_play",
+        "e_last_tackle",
+        "e_last_claim",
+        "e_events_10s",
+        "e_own_plays_10s",
+        "e_opp_plays_10s",
+        "e_own_failed_plays_10s",
+        "e_opp_failed_plays_10s",
+        "e_own_tackles_won_10s",
+        "e_opp_tackles_won_10s",
+        "e_possession_changes_10s",
+    ]
+    + LAST_EVENT_FEATURES
+    + LAST_PASS_FAILED_FEATURES
+)
+SIDE_FEATURES = ["own_is_home"]
+ALL_FEATURES = FEATURES + EVENT_FEATURES + SIDE_FEATURES
 KIT_EVENT_FIELDS = ("event_time", "event_available_time", "event_type", "event_attributes", "home_ids", "away_ids")
 RECENT_S = 10.0  # seconds of events counted by event_features
 NO_EVENT_S = 600.0  # seconds since the last event when there is none
@@ -271,7 +285,9 @@ def event_table(tracking):
 def event_features(events, cutoff_time, current):
     """EVENT_FEATURES at `cutoff_time` (s) from event_table's `events`, seen from the side `current` (1 or 2) in
     possession, using only the events that happened and were available by then (as the kit's history.prefix keeps
-    them): the time since the last event, who acted in it and its type, and counts over the last RECENT_S seconds."""
+    them): the time since the last event, who acted in it and its type, one flag per type of LAST_EVENT_TYPES and side
+    of the last event ('own' the side `current`, 'opp' the other), whether it was a failed pass of either side, and
+    counts over the last RECENT_S seconds."""
     known = (events["time"] <= cutoff_time) & (events["available"] <= cutoff_time)
     time, kind, side = events["time"][known], events["type"][known], events["side"][known]
     failed, changed = events["failed"][known], events["possession_change"][known]
@@ -294,6 +310,12 @@ def event_features(events, cutoff_time, current):
         "e_opp_tackles_won_10s": (recent & tackles & opponent).sum(),
         "e_possession_changes_10s": (recent & tackles & changed).sum(),
     }
+    last_type = LAST_EVENT_TYPES.get(str(kind[last])) if last is not None else None
+    last_side = {current: "own", 3 - current: "opp"}.get(int(side[last])) if last is not None else None
+    for name in LAST_EVENT_FEATURES:
+        features[name] = float(name == f"e_last_{last_type}_{last_side}")
+    for name in LAST_PASS_FAILED_FEATURES:
+        features[name] = float(name == f"e_last_{last_type}_{last_side}_failed" and bool(failed[last]))
     return np.array([features[name] for name in EVENT_FEATURES], dtype=float)
 
 
@@ -309,13 +331,15 @@ def feature_values(
     events=None,
     cutoff_time=None,
 ):
-    """{name: value} of ALL_FEATURES at the cutoff: compute_features' (arguments as there, `lab` without gaps) and
-    event_features' (`events` from event_table, `cutoff_time` in s); the event features are NaN without events."""
+    """{name: value} of ALL_FEATURES at the cutoff: compute_features' (arguments as there, `lab` without gaps),
+    event_features' (`events` from event_table, `cutoff_time` in s; NaN without events) and own_is_home (1 if the side
+    in possession at the cutoff is the home side, 0 if not)."""
     values = dict(zip(FEATURES, compute_features(lab, ip, bx, by, home_now, home_prev, away_now, away_prev)))
     if events is not None and cutoff_time is not None:
         values |= dict(zip(EVENT_FEATURES, event_features(events, cutoff_time, int(lab[-1]))))
     else:
         values |= dict.fromkeys(EVENT_FEATURES, np.nan)
+    values["own_is_home"] = float(lab[-1] == 1)
     return values
 
 

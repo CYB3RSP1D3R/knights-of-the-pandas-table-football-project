@@ -10,12 +10,14 @@ Acknowledgements: We used Claude Code to help write the training (half_rows, Gra
 trained_network), and we validated the results by training the model and by running on the data data."""
 
 import hashlib
+import time
 from pathlib import Path
 
 import numpy as np
 import torch
 from torch import nn
 
+from data_loading.util import duration, write_atomically
 from pitch_control_forecast import tactical_features
 from pitch_control_forecast.fields import FRAMERATE, history, training_cutoffs
 from pitch_control_forecast.graph_features import (
@@ -86,8 +88,7 @@ def half_rows(fields: dict) -> dict[str, np.ndarray]:
         rows["current"].append(current)
     result = {name: padded(rows[name], fill) for name, fill in PER_NODE.items()}
     result |= {name: np.array(rows[name]) for name in PER_ROW}
-    path.parent.mkdir(parents=True, exist_ok=True)
-    np.savez(path, **result)
+    write_atomically(path, lambda file: np.savez(file, **result))
     return result
 
 
@@ -233,7 +234,8 @@ def train(kind: str, data: dict, training: np.ndarray, validation: np.ndarray, s
     model = GraphNet(data["nodes"].shape[2], data["graph"].shape[1], **outputs)
     optimiser = torch.optim.AdamW(model.parameters(), lr=LEARNING_RATE, weight_decay=WEIGHT_DECAY)
     best, best_state, waited = np.inf, None, 0
-    for _ in range(MAX_EPOCHS):
+    started = time.monotonic()
+    for epoch in range(1, MAX_EPOCHS + 1):
         model.train()
         for batch in batches(data, training, shuffle=True, generator=generator):
             batch = transformed(batch, mirror=generator.random() < 0.5, swap=generator.random() < 0.5)
@@ -250,8 +252,15 @@ def train(kind: str, data: dict, training: np.ndarray, validation: np.ndarray, s
             best, best_state, waited = loss, {name: value.clone() for name, value in model.state_dict().items()}, 0
         else:
             waited += 1
-            if waited >= PATIENCE:
-                break
+        earliest, latest = min(PATIENCE - waited, MAX_EPOCHS - epoch), MAX_EPOCHS - epoch  # epochs before it stops
+        per_epoch = (time.monotonic() - started) / epoch
+        print(
+            f"{kind} epoch {epoch}: validation loss {loss:.3f}; {duration(per_epoch * earliest)} to "
+            f"{duration(per_epoch * latest)} left ({duration(per_epoch)} per epoch)",
+            flush=True,
+        )
+        if waited >= PATIENCE:
+            break
     return {name: value.numpy() for name, value in best_state.items()}, best
 
 
@@ -271,6 +280,5 @@ def trained_network(kind: str, halves: list[dict], seed: int = 0) -> dict[str, n
     training = np.flatnonzero(data["half"] != len(halves) - 1)
     weights, loss = train(kind, data, training, validation, seed)
     print(f"{kind} trained on {len(halves)} halves: validation loss {loss:.3f}", flush=True)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    np.savez(path, **weights)
+    write_atomically(path, lambda file: np.savez(file, **weights))
     return weights

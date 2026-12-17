@@ -83,6 +83,8 @@ def test_kit_events_reach_the_features_and_change_nothing_else():
     label = np.ones(1000, dtype=int)
     values = feature_values(label, **{name: value for name, value in with_events.items() if name != "lab"})
     assert values["e_events_10s"] == 2 and values["e_last_tackle"] == 1 and values["e_last_own"] == 0
+    away = feature_values(2 * label, **{name: value for name, value in with_events.items() if name != "lab"})
+    assert values["own_is_home"] == 1 and away["own_is_home"] == 0
     assert np.isnan(feature_values(label, **{n: v for n, v in without_events.items() if n != "lab"})["e_events_10s"])
     model = ForecastModel(WEIGHTS_FOLDER, strict=True)
     assert model.predict(tracking).shape == (N_FUTURE,) and model.last_error is None

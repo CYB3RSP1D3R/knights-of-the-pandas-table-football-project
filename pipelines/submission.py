@@ -5,7 +5,8 @@ listed for that model in MODELS, at their paths relative to the repository root,
 of the folder as in the starting kit's example. A requirements.txt lists the packages they import. The folder is then checked: only allowed kinds of files and no absolute paths, then the starting
 kit's own ingestion and scoring on the public match, run from a copy so that nothing outside it can be imported. It is
 zipped only if every check passes and all three entry files have a model. Entry files without a model get the starting
-kit's example for the check only.
+kit's example for the check only. TRAINING_RECORD lists the matches each packed model was trained on, as its weights
+record them, to tell the graders which data, outside data included, the models learnt from.
 
 The public match (J03WMX) is one of the six matches our weights were fitted on, so its scores are in-sample.
 
@@ -24,6 +25,8 @@ import subprocess
 import sys
 import tempfile
 from pathlib import Path
+
+import numpy as np
 
 OUT = Path("submission")
 STARTING_KIT = Path("..") / "starting_kit"
@@ -65,6 +68,17 @@ MODELS = {  # entry file the grader loads -> {model: (its source, its helper fil
     },
 }
 OPTIONS = {"forecast_model.py": "forecast", "control_model.py": "control", "event_model.py": "event"}
+TRAINED_ON = {  # entry file -> {model: (its weight file, the key of the matches it was trained on)}
+    "forecast_model.py": {"logistic": ("possession_forecast/forecast_weights.npz", "trained_on")},
+    "control_model.py": {"graph_stack": ("pitch_control_forecast/weights/graph_stack.npz", "trained_on")},
+    "event_model.py": {"logistic": ("shot_prediction/shot_model_numpy.npz", "trained_on")},
+}
+TASKS = {"forecast_model.py": "task 1", "control_model.py": "task 2", "event_model.py": "task 3"}
+SOURCES = {  # match ID prefix -> where those matches come from
+    "DFL-MAT-": "DFL Bundesliga matches (IDSSE, the course's data)",
+    "PFF-": "PFF FC FIFA World Cup 2022 games (Gradient Sports), outside data",
+}
+TRAINING_RECORD = "match_used_for_training.txt"
 SCORES = {  # the starting kit's scores of each entry file
     "forecast_model.py": ("macro_f1", "switch_count_mae"),
     "control_model.py": ("control_mae_0_10", "control_mae_10_20", "control_mae_20_30", "control_mae_30_40"),
@@ -186,6 +200,32 @@ def kit_scores(folder: Path, kit: Path, public_data: Path) -> dict:
         return json.loads((Path(scratch) / "results" / "scores" / "scores.json").read_text())
 
 
+def trained_on(record: tuple[str, str]) -> list[str]:
+    """The sorted IDs of the matches a model was trained on, from its record (TRAINED_ON), DFL's with "DFL-MAT-"."""
+    path, key = record
+    with np.load(path, allow_pickle=False) as saved:
+        matches = saved[key].tolist() if key in saved.files else []
+    if not matches:
+        raise SystemExit(f"{path} does not record the matches it was trained on ({key}): train it again")
+    return sorted(match if match.startswith(tuple(SOURCES)) else f"DFL-MAT-{match}" for match in matches)
+
+
+def training_record(chosen: dict[str, str | None]) -> str:
+    """The text of TRAINING_RECORD: the sources of the matches, then, for every entry file with a chosen model, the
+    matches that model was trained on."""
+    trained = {entry: trained_on(TRAINED_ON[entry][model]) for entry, model in chosen.items() if model is not None}
+    used = [
+        prefix
+        for prefix in SOURCES
+        if any(match.startswith(prefix) for matches in trained.values() for match in matches)
+    ]
+    lines = ["The matches each model of this submission was trained on.", ""]
+    lines += [f"{prefix}...: {SOURCES[prefix]}" for prefix in used]
+    for entry, matches in trained.items():
+        lines += ["", f"{entry} ({TASKS[entry]}, {chosen[entry]}): {len(matches)} matches", *matches]
+    return "\n".join(lines) + "\n"
+
+
 def megabytes(paths: list[Path]) -> float:
     """The total size of the files among `paths`, in MB."""
     return sum(path.stat().st_size for path in paths if path.is_file()) / 1e6
@@ -203,6 +243,7 @@ def run(args: argparse.Namespace) -> None:
         f"# Python {platform.python_version()}; the packages the submission imports, as installed when it was packed"
     )
     (args.out / "requirements.txt").write_text("\n".join([header, *packages]) + "\n")
+    (args.out / TRAINING_RECORD).write_text(training_record(chosen))
     print(
         f"packed {args.out}/ ({megabytes(list(args.out.rglob('*'))):.1f} MB); requirements: {', '.join(packages)}",
         flush=True,

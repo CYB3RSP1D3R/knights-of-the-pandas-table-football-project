@@ -3,6 +3,7 @@ possession forecast is trained and validated on what the grader sends: raw posit
 possession flag, the ball status and the events with the kit's timing.
 
     halves = match_halves("J03WMX")       # {"firstHalf": fields, "secondHalf": fields}
+    halves = match_halves("PFF-10502")    # a PFF FC game, read by data_loading.pff
 
 The kit's timing of an event, checked against the public match: seconds from the half's first tracking frame, at a
 shot's CalculatedTimestamp and at any other event's EventTime; every event is available from its EventTime.
@@ -18,8 +19,9 @@ from pathlib import Path
 
 import numpy as np
 
+from data_loading import pff
 from data_loading.match import read_match
-from data_loading.util import DATA_FOLDER, xml
+from data_loading.util import DATA_FOLDER, write_atomically, xml
 
 CACHE = Path("outputs") / "cache"
 FRAMERATE = 25
@@ -29,18 +31,19 @@ EVENT_FIELDS = ("event_time", "event_available_time", "event_type", "event_attri
 
 
 def match_halves(match: str, data_folder: PathLike = DATA_FOLDER, cache: PathLike = CACHE) -> dict[str, dict]:
-    """{half: fields} of `match` ("J03WMX" or "DFL-MAT-J03WMX") in the kit's format: home, away (frames, players, 2)
-    with the players who appear in the half, in teamsheet order; home_ids, away_ids; ball (frames, 2); possession
-    (1 home, 2 away, 0 unknown); active; time (s from the half's first frame); and the EVENT_FIELDS of the half.
-    Cached in `cache` as one npz per match."""
+    """{half: fields} of `match` ("J03WMX" or "DFL-MAT-J03WMX", or a PFF game "PFF-10502", read from data_folder/pff)
+    in the kit's format: home, away (frames, players, 2) with the players who appear in the half, in teamsheet order;
+    home_ids, away_ids; ball (frames, 2); possession (1 home, 2 away, 0 unknown); active; time (s from the half's
+    first frame); the EVENT_FIELDS of the half; and, for PFF, pitch_bounds. Cached in `cache` as one npz per match."""
     match = match.removeprefix("DFL-MAT-")
     cached = Path(cache) / f"possession_kit_{match}.npz"
     if not cached.exists():
-        halves = read_halves(match, data_folder)
-        cached.parent.mkdir(parents=True, exist_ok=True)
-        np.savez_compressed(
-            cached, **{f"{half}/{name}": value for half in halves for name, value in halves[half].items()}
-        )
+        if match.startswith(pff.PREFIX):
+            halves = pff.read_halves(match, Path(data_folder) / pff.FOLDER.name)
+        else:
+            halves = read_halves(match, data_folder)
+        arrays = {f"{half}/{name}": value for half in halves for name, value in halves[half].items()}
+        write_atomically(cached, lambda file: np.savez_compressed(file, **arrays))
     with np.load(cached, allow_pickle=False) as stored:
         return {
             half: {name.split("/")[1]: stored[name] for name in stored.files if name.startswith(half)}

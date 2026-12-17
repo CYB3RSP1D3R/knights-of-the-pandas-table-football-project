@@ -1,9 +1,10 @@
 """Checks of the submission packer (pipelines.submission) on small folders."""
 
+import numpy as np
 import pytest
 
 from pipelines import submission
-from pipelines.submission import build, content_problems, third_party_imports
+from pipelines.submission import build, content_problems, third_party_imports, training_record
 
 
 def test_third_party_imports_leave_out_the_standard_library_and_the_submission_itself(tmp_path):
@@ -54,3 +55,21 @@ def test_build_refuses_two_weight_files_with_the_same_name(tmp_path, monkeypatch
     with pytest.raises(SystemExit, match="graph_stack.npz"):
         build(tmp_path / "submission", {"forecast_model.py": "twin", "control_model.py": "graph_stack"})
     assert not (tmp_path / "submission").exists()
+
+
+def test_training_record_lists_the_matches_of_each_packed_model(tmp_path, monkeypatch):
+    weights = tmp_path / "forecast_weights.npz"
+    np.savez(weights, trained_on=np.array(["J03WMX", "PFF-10502"]))
+    monkeypatch.setitem(submission.TRAINED_ON, "forecast_model.py", {"logistic": (str(weights), "trained_on")})
+    record = training_record({"forecast_model.py": "logistic", "control_model.py": None, "event_model.py": "logistic"})
+    assert "forecast_model.py (task 1, logistic): 2 matches\nDFL-MAT-J03WMX\nPFF-10502\n" in record
+    assert "event_model.py (task 3, logistic): 6 matches\nDFL-MAT-J03WMX\n" in record
+    assert "PFF-...: " in record and "control_model.py" not in record
+
+
+def test_training_record_refuses_weights_that_do_not_record_their_matches(tmp_path, monkeypatch):
+    weights = tmp_path / "forecast_weights.npz"
+    np.savez(weights, coef=np.zeros(3))
+    monkeypatch.setitem(submission.TRAINED_ON, "forecast_model.py", {"logistic": (str(weights), "trained_on")})
+    with pytest.raises(SystemExit, match="does not record"):
+        training_record({"forecast_model.py": "logistic"})

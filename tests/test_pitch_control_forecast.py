@@ -245,6 +245,24 @@ def test_graph_stack_forecasts_and_saves(fitted_graph_stack, tmp_path):
     assert np.array_equal(graph_stack.ControlModel(tmp_path).predict(fields), forecast)
 
 
+def test_the_graph_stack_holds_out_only_the_cross_fitted_matches_and_records_its_matches(tmp_path, monkeypatch):
+    pytest.importorskip("torch")
+    monkeypatch.setattr(graph_training, "CACHE", tmp_path / "graph_cache")
+    monkeypatch.setattr(graph_training, "MAX_EPOCHS", 1)
+
+    class Steps(list):
+        def step(self, label):
+            self.append(label)
+
+    steps = Steps()
+    halves = [synthetic_teams_half(400) for _ in range(6)]
+    model = graph_stack.ControlModel().fit(halves, steps, cross_fitted=[False, True, True])
+    assert steps == [f"match {index} forecast by the base models fitted without it" for index in (2, 3)]
+    model.save(tmp_path, trained_on=["PFF-1", "DFL-MAT-B", "DFL-MAT-A"])
+    with np.load(tmp_path / graph_stack.WEIGHTS_FILE) as saved:
+        assert saved["trained_on"].tolist() == ["DFL-MAT-A", "DFL-MAT-B", "PFF-1"]
+
+
 def test_the_graph_stack_forecasts_without_torch_or_scikit_learn():
     imports = "import sys, pitch_control_forecast.graph_stack; print(*sys.modules)"
     loaded = {
