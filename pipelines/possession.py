@@ -19,7 +19,8 @@ were compared are in archived_experiments/possession_forecast/.
 
 --extra pff trains on the PFF FC World Cup 2022 games as well (data_loading.pff); only our DFL matches are held out
 and scored. The matches are read in the kit's format from the raw files (pipelines.possession_data), so the features
-are those the grader's input gives.
+are those the grader's input gives. With --fast-paced-extra, only the outside games whose possession changes as
+often as in our matches are kept: at least as many switches per minute of ball in play as our slowest match.
 
 Every finished step is saved in --cache (each match's training rows, each held-out match's forecasts), written so
 that a crash or a power cut cannot leave a broken file: run the same command again and it carries on from there.
@@ -27,6 +28,7 @@ that a crash or a power cut cannot leave a broken file: run the same command aga
 Example (from the repository root):
     python3 main.py possession
     python3 main.py possession --extra pff
+    python3 main.py possession --extra pff --fast-paced-extra
 """
 
 import argparse
@@ -69,6 +71,11 @@ def add_arguments(parser: argparse.ArgumentParser) -> None:
         help=f"the folder the model's {fm.WEIGHTS_FILE} is saved to (default {WEIGHTS_FOLDER})",
     )
     parser.add_argument("--skip-scoring", action="store_true", help="only fit the model on all matches and save it")
+    parser.add_argument(
+        "--fast-paced-extra",
+        action="store_true",
+        help="keep only the --extra games with at least as many switches per minute in play as our slowest match",
+    )
 
 
 def graders_cutoffs(active: np.ndarray) -> np.ndarray:
@@ -365,8 +372,39 @@ def held_out_scores(weights_file: Path, data_folder=DATA_FOLDER, cache=CACHE) ->
     return pd.DataFrame(results).drop(columns=["sequences", "truth"])
 
 
+def switches_per_minute_in_play(halves: dict[str, dict]) -> float:
+    """The number of possession switches per minute of ball in play of a match ({half: fields} of match_halves),
+    counted between the known labels (1 or 2) of the frames in play."""
+    switches = frames = 0
+    for fields in halves.values():
+        active = fields["active"].astype(bool)
+        known = fields["possession"][active]
+        known = known[known > 0]
+        switches += int((known[1:] != known[:-1]).sum())
+        frames += int(active.sum())
+    return switches / (frames / fm.FPS / 60)
+
+
+def fast_paced(extra: list[str], ours: list[str], data_folder=DATA_FOLDER, cache=CACHE) -> list[str]:
+    """The games of `extra` with at least as many switches per minute in play as the slowest match of `ours`."""
+    pace = {match: switches_per_minute_in_play(match_halves(match, data_folder, cache)) for match in ours + extra}
+    slowest = min(pace[match] for match in ours)
+    kept = [match for match in extra if pace[match] >= slowest]
+    extra_paces = [pace[match] for match in extra]
+    print(
+        f"fast-paced extra: {len(kept)} of {len(extra)} games at {slowest:.2f} switches per minute in play or more "
+        f"(ours {slowest:.2f}-{max(pace[match] for match in ours):.2f}, "
+        f"the extra games {min(extra_paces):.2f}-{max(extra_paces):.2f})",
+        flush=True,
+    )
+    return kept
+
+
 def run(args: argparse.Namespace) -> None:
-    found = matches(args) + extra_matches(args)
+    extra = extra_matches(args)
+    if args.fast_paced_extra:
+        extra = fast_paced(extra, matches(args), args.data_folder, args.cache)
+    found = matches(args) + extra
     table, futures = training_table(found, args.data_folder, args.cache, args.overwrite)
     print(f"training table: {len(table)} cutoffs, {int(table['graders'].sum())} of them grader's windows", flush=True)
     if not args.skip_scoring:

@@ -1,5 +1,7 @@
 """Checks of the control models (pitch_control_forecast) and their scoring (pipelines.forecast), on synthetic halves."""
 
+import argparse
+import hashlib
 import subprocess
 import sys
 
@@ -12,6 +14,7 @@ from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
 
 from kinematics.kinematics import kinematics
+from pipelines import forecast as forecast_pipeline
 from pipelines.forecast import band_errors, uninterrupted_cutoffs
 from pitch_control_forecast import graph_features, graph_network, graph_stack, graph_training, lqr, positions, ridge
 from pitch_control_forecast.fields import (
@@ -177,25 +180,163 @@ def synthetic_teams_half(seconds: int) -> dict:
     return fields
 
 
-def test_numpy_graph_network_forecasts_as_the_torch_one():
-    torch = pytest.importorskip("torch")
-    generator = np.random.default_rng(0)
-    nodes = generator.normal(size=(5, 7, len(graph_features.NODE_FEATURES)))
-    nodes[..., graph_features.HOME_COLUMN : graph_features.HOME_COLUMN + 3] = np.eye(3)[
-        generator.integers(0, 3, (5, 7))
+def random_graphs(seed: int, graphs: int = 5, nodes: int = 7) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Random nodes (each home, away or ball), mask and graph features."""
+    generator = np.random.default_rng(seed)
+    values = generator.normal(size=(graphs, nodes, len(graph_features.NODE_FEATURES)))
+    values[..., graph_features.HOME_COLUMN : graph_features.HOME_COLUMN + 3] = np.eye(3)[
+        generator.integers(0, 3, (graphs, nodes))
     ]
-    mask = generator.random((5, 7)) < 0.8
-    graph = generator.normal(size=(5, 7))
-    torch.manual_seed(0)
-    network = graph_training.GraphNet(nodes.shape[2], graph.shape[1], node_outputs=20, graph_outputs=40)
+    return values, generator.random((graphs, nodes)) < 0.8, generator.normal(size=(graphs, 7))
+
+
+def torch_outputs(network, nodes: np.ndarray, mask: np.ndarray, graph: np.ndarray) -> dict[str, np.ndarray]:
+    torch = pytest.importorskip("torch")
     with torch.no_grad():
-        expected = network(
-            *(torch.from_numpy(value) for value in (nodes.astype(np.float32), mask, graph.astype(np.float32)))
+        inputs = (
+            torch.from_numpy(nodes.astype(np.float32)),
+            torch.from_numpy(mask),
+            torch.from_numpy(graph.astype(np.float32)),
         )
-    weights = {name: value.numpy() for name, value in network.state_dict().items()}
-    outputs = graph_network.GraphNetwork(weights).outputs(nodes, mask, graph)
-    assert np.allclose(outputs["graph"], expected["graph"].numpy(), atol=1e-5)
-    assert np.allclose(outputs["nodes"][mask], expected["nodes"].numpy()[mask], atol=1e-5)
+        return {name: value.numpy() for name, value in network(*inputs).items()}
+
+
+def network_weights(network) -> dict[str, np.ndarray]:
+    return {name: value.numpy() for name, value in network.state_dict().items()}
+
+
+DESIGNS = {
+    "submitted": {},
+    "attention": {"attention": True},
+    "attention, 4 rounds": {"attention": True, "rounds": 4},
+}
+
+
+@pytest.mark.parametrize("design", DESIGNS.values(), ids=DESIGNS.keys())
+def test_numpy_graph_network_forecasts_as_the_torch_one(design):
+    torch = pytest.importorskip("torch")
+    nodes, mask, graph = random_graphs(0)
+    torch.manual_seed(0)
+    network = graph_training.GraphNet(
+        nodes.shape[2], graph.shape[1], node_outputs=20, graph_outputs=40, design=graph_training.Design(**design)
+    )
+    expected = torch_outputs(network, nodes, mask, graph)
+    outputs = graph_network.GraphNetwork(network_weights(network)).outputs(nodes, mask, graph)
+    assert np.allclose(outputs["graph"], expected["graph"], atol=1e-5)
+    assert np.allclose(outputs["nodes"][mask], expected["nodes"][mask], atol=1e-5)
+
+
+@pytest.mark.parametrize("attention", [False, True])
+def test_numpy_grouped_graph_network_forecasts_as_the_torch_one(attention):
+    torch = pytest.importorskip("torch")
+    nodes, mask, graph = random_graphs(1)
+    torch.manual_seed(0)
+    design = graph_training.Design(attention=attention, grouped=True, rounds=3)
+    network = graph_training.GraphNet(nodes.shape[2], graph.shape[1], graph_outputs=40, design=design)
+    numpy_network = graph_network.GraphNetwork(network_weights(network))
+    assert numpy_network.grouped and numpy_network.attention == attention and numpy_network.rounds == 3
+    forecast = numpy_network.forecast(nodes, mask, graph)
+    assert np.allclose(forecast["graph"], torch_outputs(network, nodes, mask, graph)["graph"], atol=1e-5)
+
+
+def test_grouped_views_turn_with_the_pitch():
+    """Turning the pitch only reorders a grouped network's views: view v of the turned graph is view v ^ g of the
+    graph (TacticAI's group convolution), so its forecast turns exactly."""
+    torch = pytest.importorskip("torch")
+    nodes, mask, graph = random_graphs(2)
+    torch.manual_seed(0)
+    design = graph_training.Design(attention=True, grouped=True)
+    network = graph_network.GraphNetwork(
+        network_weights(graph_training.GraphNet(nodes.shape[2], graph.shape[1], graph_outputs=40, design=design))
+    )
+
+    def every_view(nodes, graph):
+        seen = [graph_network.transformed(nodes, graph, mirror, swap) for mirror, swap in graph_network.VIEWS]
+        stacked = np.stack([part[0] for part in seen], 1), mask[:, None], np.stack([part[1] for part in seen], 1)
+        return network.outputs(*stacked)["graph"]
+
+    views = every_view(nodes, graph)
+    forecast = network.forecast(nodes, mask, graph)["graph"]
+    for turn, (mirror, swap) in enumerate(graph_network.VIEWS):
+        turned = graph_network.transformed(nodes, graph, mirror, swap)
+        assert np.allclose(every_view(*turned), views[:, graph_network.PARTNERS[turn]])
+        assert np.allclose(network.forecast(turned[0], mask, turned[1])["graph"], -forecast if swap else forecast)
+
+
+def test_attention_ignores_untracked_nodes_and_a_lone_node_receives_nothing():
+    torch = pytest.importorskip("torch")
+    nodes, mask, graph = random_graphs(3)
+    torch.manual_seed(0)
+    design = graph_training.Design(attention=True)
+    network = graph_network.GraphNetwork(
+        network_weights(graph_training.GraphNet(nodes.shape[2], graph.shape[1], graph_outputs=40, design=design))
+    )
+    padded = np.concatenate([nodes, np.random.default_rng(4).normal(size=(5, 3, nodes.shape[2]))], axis=1)
+    padded_mask = np.concatenate([mask, np.zeros((5, 3), dtype=bool)], axis=1)
+    assert np.allclose(
+        network.forecast(padded, padded_mask, graph)["graph"], network.forecast(nodes, mask, graph)["graph"]
+    )
+    alone = np.zeros_like(mask)
+    alone[:, 0] = True
+    assert np.isfinite(network.forecast(nodes, alone, graph)["graph"]).all()
+
+
+def test_a_training_carried_on_from_its_checkpoint_ends_as_one_that_never_stopped(tmp_path, monkeypatch):
+    pytest.importorskip("torch")
+    monkeypatch.setattr(graph_training, "CACHE", tmp_path / "graph_cache")
+    monkeypatch.setattr(graph_training, "DEVICE", "cpu")
+    data = graph_training.joined_halves([graph_training.half_rows(synthetic_teams_half(200)) for _ in range(2)])
+    training, validation = np.flatnonzero(data["half"] == 0), np.flatnonzero(data["half"] == 1)
+    design = graph_training.Design(attention=True, grouped=True)
+    monkeypatch.setattr(graph_training, "MAX_EPOCHS", 2)
+    uninterrupted, _ = graph_training.train("graph_control", data, training, validation, 0, design)
+    checkpoint = tmp_path / "training.pt"
+    monkeypatch.setattr(graph_training, "MAX_EPOCHS", 1)  # stopped after the first epoch
+    graph_training.train("graph_control", data, training, validation, 0, design, checkpoint)
+    monkeypatch.setattr(graph_training, "MAX_EPOCHS", 2)
+    carried_on, _ = graph_training.train("graph_control", data, training, validation, 0, design, checkpoint)
+    assert all(np.array_equal(carried_on[name], uninterrupted[name]) for name in uninterrupted)
+
+
+def test_the_budget_schedule_trains_its_steps_in_whole_epochs(tmp_path, monkeypatch):
+    torch = pytest.importorskip("torch")
+    monkeypatch.setattr(graph_training, "CACHE", tmp_path / "graph_cache")
+    monkeypatch.setattr(graph_training, "DEVICE", "cpu")
+    data = graph_training.joined_halves([graph_training.half_rows(synthetic_teams_half(200)) for _ in range(2)])
+    training, validation = np.flatnonzero(data["half"] == 0), np.flatnonzero(data["half"] == 1)
+    steps_per_epoch = -(-len(training) // graph_training.BATCH)
+    monkeypatch.setattr(graph_training, "STEP_BUDGET", 3 * steps_per_epoch)
+    monkeypatch.setattr(graph_training, "PATIENCE", 1)  # not used by the budget
+    checkpoint = tmp_path / "training.pt"
+    design = graph_training.Design(schedule="budget")
+    graph_training.train("graph_control", data, training, validation, 0, design, checkpoint)
+    assert torch.load(checkpoint, weights_only=True)["epoch"] == 3
+
+
+def test_networks_cached_before_there_were_designs_are_still_found(tmp_path, monkeypatch):
+    """The submitted design's cache key is the one used before designs existed."""
+    pytest.importorskip("torch")
+    monkeypatch.setattr(graph_training, "CACHE", tmp_path)
+    monkeypatch.setattr(graph_training, "CONTROL_DESIGN", graph_training.Design())
+    halves = [synthetic_teams_half(200) for _ in range(2)]
+    settings = ["graph_control", 0, graph_training.VERSION, graph_training.HIDDEN, graph_training.ROUNDS]
+    settings += [graph_training.BATCH, graph_training.LEARNING_RATE, graph_training.WEIGHT_DECAY]
+    settings += [graph_training.MAX_EPOCHS, graph_training.PATIENCE, graph_training.HUBER_M]
+    keys = [str(setting) for setting in settings] + [graph_training.fingerprint(fields) for fields in halves]
+    name = hashlib.sha1("|".join(keys).encode()).hexdigest()[:16]
+    np.savez(tmp_path / f"network_graph_control_{name}.npz", cached=np.ones(1))
+    assert list(graph_training.trained_network("graph_control", halves)) == ["cached"]
+
+
+def test_a_graph_control_experiment_needs_out_and_weights_of_its_own(monkeypatch):
+    pytest.importorskip("torch")
+    monkeypatch.setattr(graph_training, "CONTROL_DESIGN", graph_training.Design())
+    monkeypatch.setattr(graph_training, "DEVICE", graph_training.DEVICE)
+    parser = argparse.ArgumentParser()
+    forecast_pipeline.add_arguments(parser)
+    with pytest.raises(SystemExit, match="experiment"):
+        forecast_pipeline.run(parser.parse_args(["--graph-control-attention", "--weights", "experiments/weights"]))
+    assert graph_training.CONTROL_DESIGN == graph_training.Design(attention=True)
 
 
 def test_graph_network_forecast_turns_with_the_pitch():
@@ -245,6 +386,19 @@ def test_graph_stack_forecasts_and_saves(fitted_graph_stack, tmp_path):
     assert np.array_equal(graph_stack.ControlModel(tmp_path).predict(fields), forecast)
 
 
+def test_a_graph_stack_with_tacticai_style_graph_control_saves_and_loads(tmp_path, monkeypatch):
+    pytest.importorskip("torch")
+    monkeypatch.setattr(graph_training, "CACHE", tmp_path / "graph_cache")
+    monkeypatch.setattr(graph_training, "MAX_EPOCHS", 1)
+    monkeypatch.setattr(graph_training, "CONTROL_DESIGN", graph_training.Design(attention=True, grouped=True, rounds=3))
+    model = graph_stack.ControlModel().fit([synthetic_teams_half(400) for _ in range(4)])
+    assert model.parts["graph control"].grouped and model.parts["graph control"].rounds == 3
+    assert not model.parts["graph positions"].grouped and model.parts["graph positions"].rounds == graph_training.ROUNDS
+    fields = history(synthetic_teams_half(400), 300 * FRAMERATE)
+    model.save(tmp_path / "weights")
+    assert np.array_equal(graph_stack.ControlModel(tmp_path / "weights").predict(fields), model.predict(fields))
+
+
 def test_the_graph_stack_holds_out_only_the_cross_fitted_matches_and_records_its_matches(tmp_path, monkeypatch):
     pytest.importorskip("torch")
     monkeypatch.setattr(graph_training, "CACHE", tmp_path / "graph_cache")
@@ -269,3 +423,21 @@ def test_the_graph_stack_forecasts_without_torch_or_scikit_learn():
         name.split(".")[0] for name in subprocess.check_output([sys.executable, "-c", imports], text=True).split()
     }
     assert loaded.isdisjoint({"torch", "sklearn", "pipelines", "data_loading", "preprocessing", "analysis"})
+
+
+def test_networks_trained_in_parallel_are_those_the_fits_ask_for():
+    matches = ["PFF-1", "PFF-2", "J1", "J2", "J3"]  # the PFF games first, as pipelines.forecast.run orders them
+    halves = {(match, half): {"name": f"{match} {half}"} for match in matches for half in ("first", "second")}
+
+    def names(chosen):
+        return tuple(fields["name"] for fields in chosen)
+
+    final_fit = {names(chosen) for chosen in forecast_pipeline.network_training_sets(halves, scoring=False)}
+    without = [
+        names(fields for (match, _), fields in halves.items() if match not in held_out)
+        for held_out in ({"J1"}, {"J2"}, {"J3"})
+    ]
+    assert final_fit == {names(halves.values()), *without}  # the PFF games are never held out
+    scored = {names(chosen) for chosen in forecast_pipeline.network_training_sets(halves, scoring=True)}
+    pairs = [{"J1", "J2"}, {"J1", "J3"}, {"J2", "J3"}]
+    assert scored == final_fit | {names(f for (m, _), f in halves.items() if m not in pair) for pair in pairs}

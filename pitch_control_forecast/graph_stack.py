@@ -86,7 +86,7 @@ class ControlModel:
         for index, held_out in enumerate(matches):
             if not cross_fitted[index]:
                 continue
-            others = [fields for other, match in enumerate(matches) if other != index for fields in match]
+            others = halves_without(matches, index)
             parts = fitted_parts(graph_training, others)
             lqr_weight = lqr.ControlModel().fit(others).weight
             ball = ridge.ControlModel().fit_rows(*joined_rows(ball_rows, index))
@@ -174,6 +174,19 @@ class ControlModel:
         later = (1 - self.blend_weights) * (current(extended) - start + second)
         later += self.blend_weights * graph_control[0, FIRST_KNOTS:]
         return every_frame(start, CONTROL_KNOTS_S, start + np.r_[first, later])
+
+
+def halves_without(matches: list[list[dict]], index: int) -> list[dict]:
+    """The halves of every match of `matches` (each a list of its halves) but the one at `index`, in order."""
+    return [fields for other, match in enumerate(matches) if other != index for fields in match]
+
+
+def network_training_sets(halves: list[dict], cross_fitted: list[bool] | None = None) -> list[list[dict]]:
+    """The halves each graph network that ControlModel.fit(halves, cross_fitted=cross_fitted) trains is trained on:
+    all but each cross-fitted match, then all."""
+    matches = [halves[first : first + 2] for first in range(0, len(halves), 2)]
+    cross_fitted = [True] * len(matches) if cross_fitted is None else cross_fitted
+    return [halves_without(matches, index) for index in range(len(matches)) if cross_fitted[index]] + [halves]
 
 
 def fitted_parts(graph_training, halves: list[dict]) -> dict:
