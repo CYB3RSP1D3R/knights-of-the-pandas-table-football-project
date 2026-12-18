@@ -190,17 +190,17 @@ def scored(rows: pd.DataFrame, calls: dict[str, np.ndarray]) -> list[dict]:
 
 def leave_one_match_out(table: pd.DataFrame) -> pd.DataFrame:
     """The scores of every held-out DFL match (the PFF games are only trained on) for the model fitted on the other
-    matches, the saved weights and never a shot."""
+    matches, the weights saved in shot_prediction/ (if any) and never a shot."""
     results = []
+    has_saved_weights = (WEIGHTS_FOLDER / em.WEIGHTS_FILE).exists()
     tested = [match for match in table["match"].unique() if not match.startswith(pff.PREFIX)]
     for test_match in tested:
         rows = table[table["match"] == test_match]
         retrained = fitted_model(table[table["match"] != test_match]).predict_proba(rows[NUMERIC + CATEGORICAL])[:, 1]
-        calls = {
-            MODEL: (retrained >= THRESHOLD).astype(int),
-            SAVED: (saved_probabilities(WEIGHTS_FOLDER, rows) >= THRESHOLD).astype(int),
-            NEVER: np.zeros(len(rows), dtype=int),
-        }
+        calls = {MODEL: (retrained >= THRESHOLD).astype(int)}
+        if has_saved_weights:
+            calls[SAVED] = (saved_probabilities(WEIGHTS_FOLDER, rows) >= THRESHOLD).astype(int)
+        calls[NEVER] = np.zeros(len(rows), dtype=int)
         results += [{"match": test_match} | row for row in scored(rows, calls)]
     return pd.DataFrame(results)
 

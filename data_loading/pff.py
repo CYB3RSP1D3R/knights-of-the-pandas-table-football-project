@@ -150,14 +150,15 @@ def read_halves(game: str, folder: PathLike = FOLDER) -> dict[str, dict]:
         for item in roster
     }
     teams = {identifier(item["player"]["id"]): identifier(item["team"]["id"]) for item in roster}
-    frames = tracking_frames(files["tracking"], metadata)
     events = json.loads(files["events"].read_text())
+    kick_offs = kick_off_times(metadata, events)
+    frames = tracking_frames(files["tracking"], kick_offs)
     bounds = pitch_bounds(metadata)
     halves = {}
     for period, half in HALVES.items():
         fields = kit_frames(frames[period], shirts)
         duration_s = len(fields["time"]) / FRAMERATE
-        fields |= half_events(events, period, metadata[f"startPeriod{period}"], duration_s, teams)
+        fields |= half_events(events, period, kick_offs[period], duration_s, teams)
         halves[half] = fields | {"pitch_bounds": bounds}
     return halves
 
@@ -167,6 +168,23 @@ def identifier(value) -> str | None:
     return None if value is None else str(int(float(value)))
 
 
+def kick_off_times(metadata: dict, events: list[dict]) -> dict[int, float]:
+    """{period: video time (s) of its kick-off} of each half in HALVES: the metadata's startPeriod, or, where it is
+    missing, the time of the half's kick-off event (the two are equal where both are given)."""
+    kick_off_events = {
+        event["gameEvents"].get("period"): event.get("startTime")
+        for event in reversed(events)
+        if event["gameEvents"].get("gameEventType") in ("FIRSTKICKOFF", "SECONDKICKOFF")
+    }
+    kick_offs = {}
+    for period in HALVES:
+        kick_off = metadata.get(f"startPeriod{period}")
+        kick_offs[period] = kick_off if kick_off is not None else kick_off_events.get(period)
+        if kick_offs[period] is None:
+            raise ValueError(f"no kick-off time for period {period} in the metadata or the events")
+    return kick_offs
+
+
 def pitch_bounds(metadata: dict) -> np.ndarray:
     """[x min, x max, y min, y max] (m) of the game's pitch, centred on (0, 0)."""
     pitches = (metadata.get("stadium") or {}).get("pitches") or [{}]
@@ -174,8 +192,9 @@ def pitch_bounds(metadata: dict) -> np.ndarray:
     return np.array([-length / 2, length / 2, -width / 2, width / 2], dtype=float)
 
 
-def tracking_frames(path: PathLike, metadata: dict) -> dict[int, dict[str, list]]:
-    """{period: columns} of PFF's frames of each half in HALVES: time (s from the half's kick-off), ball (x, y),
+def tracking_frames(path: PathLike, kick_offs: dict[int, float]) -> dict[int, dict[str, list]]:
+    """{period: columns} of PFF's frames of each half in HALVES: time (s from the half's kick-off, at video time
+    kick_offs[period]), ball (x, y),
     home and away ({shirt: (x, y)}), possession (1 home, 2 away, 0 not known yet) and active, the last two after
     the frame's game event."""
     frames = {
@@ -197,7 +216,7 @@ def tracking_frames(path: PathLike, metadata: dict) -> dict[int, dict[str, list]
                 columns["possession"][-1], columns["active"][-1] = possession, active
                 continue
             last_frame = frame["frameNum"]
-            columns["time"].append(frame["videoTimeMs"] / 1000 - metadata[f"startPeriod{frame['period']}"])
+            columns["time"].append(frame["videoTimeMs"] / 1000 - kick_offs[frame["period"]])
             columns["ball"].append(ball_position(frame.get("ballsSmoothed")))
             columns["home"].append(shirt_positions(frame.get("homePlayersSmoothed")))
             columns["away"].append(shirt_positions(frame.get("awayPlayersSmoothed")))

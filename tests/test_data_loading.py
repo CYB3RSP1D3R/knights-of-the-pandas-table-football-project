@@ -117,3 +117,14 @@ def test_a_converted_pff_game_has_the_kits_fields(data_folder):
         assert fields["home"].shape[:2] == (frames, len(fields["home_ids"])) and fields["ball"].shape == (frames, 2)
         assert set(np.unique(fields["possession"][fields["active"]])) <= {1, 2}
         assert {json.loads(text).get("Player") for text in fields["event_attributes"]} & set(fields["home_ids"])
+
+
+def test_kick_off_times_fall_back_to_the_kick_off_events():
+    events = [
+        {"gameEvents": {"gameEventType": "FIRSTKICKOFF", "period": 1}, "startTime": 100.0},
+        {"gameEvents": {"gameEventType": "OTB", "period": 1}, "startTime": 101.0},
+        {"gameEvents": {"gameEventType": "SECONDKICKOFF", "period": 2}, "startTime": 3000.0},
+    ]
+    assert pff.kick_off_times({"startPeriod1": 99.0, "startPeriod2": None}, events) == {1: 99.0, 2: 3000.0}
+    with pytest.raises(ValueError):
+        pff.kick_off_times({"startPeriod1": None}, events[1:])
