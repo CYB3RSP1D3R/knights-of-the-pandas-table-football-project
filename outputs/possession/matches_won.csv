@@ -1,0 +1,3 @@
+model,compared with,matches with higher F1,matches with lower MAE,matches
+forecast model,"hold, 2 changes (fallback)",6,5,6
+"hold, 2 changes (fallback)","hold, 2 changes (fallback)",0,0,6

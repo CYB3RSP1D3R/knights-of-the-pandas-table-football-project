@@ -70,17 +70,23 @@ class ControlModel:
             self.lqr_weight = float(weights["LQR weight"])
         self.possession = possession_model(submission_dir)
 
-    def fit(self, halves: list[dict]) -> Self:
+    def fit(self, halves: list[dict], progress=None, cross_fitted: list[bool] | None = None) -> Self:
         """Fit on whole halves (fields as pipelines.forecast.match_fields gives them), two per match in order. The
-        base models are fitted without each match to forecast its cutoffs every TRAIN_EVERY_S s, from which the
-        stack's weights, the second stage and the blend's weights learn; then they are fitted on every half."""
+        base models are fitted without each match of `cross_fitted` (one flag per match; default every match) to
+        forecast its cutoffs every TRAIN_EVERY_S s, from which the stack's weights, the second stage and the blend's
+        weights learn; the other matches (outside data) are always trained on. Then the base models are fitted on
+        every half. `progress`, if given, has its step(label) called after each match held out (e.g.
+        data_loading.util.Progress)."""
         from pitch_control_forecast import graph_training  # torch: needed to fit only, not in the submission
 
         matches = [halves[first : first + 2] for first in range(0, len(halves), 2)]
+        cross_fitted = [True] * len(matches) if cross_fitted is None else cross_fitted
         ball_rows = [training_ball_rows(match) for match in matches]
         rows, changes, graph_control, extras, match_of = [], [], [], [], []
         for index, held_out in enumerate(matches):
-            others = [fields for other, match in enumerate(matches) if other != index for fields in match]
+            if not cross_fitted[index]:
+                continue
+            others = halves_without(matches, index)
             parts = fitted_parts(graph_training, others)
             lqr_weight = lqr.ControlModel().fit(others).weight
             ball = ridge.ControlModel().fit_rows(*joined_rows(ball_rows, index))
@@ -92,6 +98,8 @@ class ControlModel:
                 graph_control.append(half_control)
                 extras += [cutoff_extras(history(fields, cutoff), lqr_weight, ball) for cutoff in cutoffs]
                 match_of += [index] * len(cutoffs)
+            if progress is not None:
+                progress.step(f"match {index + 1} forecast by the base models fitted without it")
         changes, graph_control, match_of = np.vstack(changes), np.vstack(graph_control), np.array(match_of)
         first_targets = np.array(
             [knot_targets(fields, cutoff, CONTROL_KNOTS_S[:FIRST_KNOTS]) for fields, cutoff in rows]
@@ -133,13 +141,16 @@ class ControlModel:
         later = np.array([knot_targets(fields, cutoff, CONTROL_KNOTS_S[FIRST_KNOTS:]) for fields, cutoff in rows])
         self.blend_weights = blend_weights(two_stage, graph_control[:, FIRST_KNOTS:], later)
 
-    def save(self, submission_dir: PathLike) -> None:
-        """Write every part's weights to submission_dir/WEIGHTS_FILE, where ControlModel(submission_dir) reads them."""
+    def save(self, submission_dir: PathLike, trained_on: list[str] | None = None) -> None:
+        """Write every part's weights to submission_dir/WEIGHTS_FILE, where ControlModel(submission_dir) reads them,
+        with the IDs of the matches it was `trained_on` if given (for the submission's record)."""
         weights = {"stack weights": self.stack_weights, "blend weights": self.blend_weights}
         weights["LQR weight"] = np.array(self.lqr_weight)
         for name, part in self.parts.items():
             state = part.weights if isinstance(part, GraphNetwork) else part.state()
             weights |= {f"{name}/{key}": value for key, value in state.items()}
+        if trained_on is not None:
+            weights["trained_on"] = np.array(sorted(trained_on), dtype=str)
         path = Path(submission_dir) / WEIGHTS_FILE
         path.parent.mkdir(parents=True, exist_ok=True)
         np.savez(path, **weights)
@@ -163,6 +174,19 @@ class ControlModel:
         later = (1 - self.blend_weights) * (current(extended) - start + second)
         later += self.blend_weights * graph_control[0, FIRST_KNOTS:]
         return every_frame(start, CONTROL_KNOTS_S, start + np.r_[first, later])
+
+
+def halves_without(matches: list[list[dict]], index: int) -> list[dict]:
+    """The halves of every match of `matches` (each a list of its halves) but the one at `index`, in order."""
+    return [fields for other, match in enumerate(matches) if other != index for fields in match]
+
+
+def network_training_sets(halves: list[dict], cross_fitted: list[bool] | None = None) -> list[list[dict]]:
+    """The halves each graph network that ControlModel.fit(halves, cross_fitted=cross_fitted) trains is trained on:
+    all but each cross-fitted match, then all."""
+    matches = [halves[first : first + 2] for first in range(0, len(halves), 2)]
+    cross_fitted = [True] * len(matches) if cross_fitted is None else cross_fitted
+    return [halves_without(matches, index) for index in range(len(matches)) if cross_fitted[index]] + [halves]
 
 
 def fitted_parts(graph_training, halves: list[dict]) -> dict:

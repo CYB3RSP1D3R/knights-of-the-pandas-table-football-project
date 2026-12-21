@@ -53,6 +53,7 @@ Rules:
 - Course datasets are fine to work with.
 - Don't read, print or copy anything proprietary, anything that personally identifies real athletes, or any data shared with us under restriction. If you aren't sure whether a file is allowed, stop and ask.
 - Never put passwords or API keys in code, notebooks or commits.
+- `data_matches/pff/` holds PFF FC's World Cup 2022 games, shared with us under PFF's terms: train on them, but don't copy them anywhere else, don't print their player names, and keep the Drive link PFF sent out of code, notebooks and commits.
 
 ## Where files go
 

@@ -26,6 +26,14 @@ Then download the matches' XML files from the team's Drive folder into `data_mat
 python3 main.py download
 ```
 
+Outside data (optional): PFF FC's FIFA World Cup 2022 games, 64 games of about 45 MB each. Sign up on PFF FC's site
+and they send a link to a Drive folder; keep the link and the data out of the repository, as their terms forbid
+passing them on:
+
+```bash
+python3 main.py download-pff --url <the link>   # into data_matches/pff/; run it again to resume after a stop
+```
+
 ## Running
 
 Run everything from the repository root. Each pipeline writes its tables (CSV) and figures (PNG) to
@@ -42,6 +50,19 @@ python3 main.py forecast
 `python3 main.py all` downloads any missing files, then runs the five pipelines in this order. `--help` lists a
 pipeline's options (e.g. `python3 main.py model --help`), `--matches` restricts it to some of the matches (full IDs,
 e.g. `DFL-MAT-J03WPY`), and every pipeline also runs as a module (`python3 -m pipelines.model`).
+
+`python3 main.py shots` trains the shot model (task 3) on the features `event_model.py` computes from the grader's
+input (the training notebook's model, cutoffs and target), scores it by leave one match out with the task's points
+and saves its weights to `shot_prediction/`.
+
+`python3 main.py possession --extra pff`, `python3 main.py forecast --extra pff` and `python3 main.py shots --extra pff`
+train on the PFF games as well
+(`data_loading/pff.py` turns them into the kit's format); the scores stay on our matches. The graph stack's own
+cross-fitting also holds out only our matches, so its stack and blend weights learn from forecasts of DFL matches,
+while the PFF games are always in its base models' training. Long runs print every
+finished step with an estimate of the time left and save it in `outputs/cache/` (each match's training rows and
+control, the possession forecast's held-out matches, the graph networks), written so that a crash or a power cut
+leaves no broken file: after a stop, run the same command again and it carries on from the last saved step.
 
 Turning a match's XML files into tables is the slow step. It runs once per match and configuration and is cached in
 `outputs/cache/` (`--overwrite` recomputes it). `python3 main.py tables` builds every table in advance and prints a
@@ -192,9 +213,25 @@ The control at every frame of a half is computed once and cached in `outputs/cac
 Then the graph stack is fitted on all the matches and its weights written to
 `pitch_control_forecast/weights/graph_stack.npz` (`--weights` names another folder): every part in one file (the
 networks' weights by layer, the ridges, the stack's and the blend's weights; no pickle). `--skip-scoring` only fits
-and saves it. `ControlModel()` is unfitted, and `ControlModel(folder)` loads the weights from `folder` itself: the
+and saves it: the same weights, with 7 pairs of graph networks trained instead of 22 for our 6 matches, but no score
+tables, so use it for the submission's weights once the scored run has decided the setup. `ControlModel()` is unfitted, and `ControlModel(folder)` loads the weights from `folder` itself: the
 grader passes the submission folder, where the packer puts them at the top level; in the repository,
 `ControlModel("pitch_control_forecast/weights")`.
+
+The networks train on a GPU if torch sees one (`--device`, default `auto`; `cpu`, `cuda` or `mps` to choose): an
+NVIDIA card through CUDA, or a Radeon through torch's ROCm build, which torch also calls `cuda`. The ROCm build is
+installed in place of the usual torch: on Linux with the ROCm command from pytorch.org's install selector; on Windows,
+AMD's official wheels leave out the RX 6000 cards (gfx1030), which only AMD's TheRock nightly builds cover. A network
+in training is saved after every epoch in `outputs/cache/graph_stack/`, so a stopped run carries on from its last
+epoch. On a CPU, `--workers N` trains N networks at the same time, each in a process of its own with `--threads`
+threads (default 4): the networks gain little from more threads, so 4 workers of 2 threads on 8 cores beat 1 of 4
+or 8. The networks are the same as one at a time; every worker holds its training rows (an estimated 2-3 GB for 70 matches)
+in memory. Graph control's network can also be built as in TacticAI, for experiments: `--graph-control-attention` (each
+node weighs the messages it receives, 8 heads, as GATv2), `--graph-control-grouped-views` (the four views of the pitch
+go through every round together, TacticAI's group convolution; about 20 times slower per training step on a CPU),
+`--graph-control-rounds` (default 2) and `--graph-control-schedule budget` (TacticAI's 50,000 steps at a learning rate
+of 1e-4 instead of stopping after 4 epochs without a better validation loss). Such a run needs its own `--out` and
+`--weights` (in `experiments/`) and does not score the grader's held-out match.
 
 ## Submission → `submission/`, `submission.zip`
 
@@ -221,6 +258,11 @@ fitted on all six). To add a model, add a line to `MODELS`:
 `"name": (source, [helper files], [weight files])`, paths relative to the repository root; the model must read its
 weights directly in the folder it is given.
 
+`match_used_for_training.txt` in the folder lists the matches each packed model was trained on, as its weights record
+them (`trained_on`), with the source of each kind of match ID,
+so that the graders see which data, outside data included, the models learnt from. Add a model's record to
+`TRAINED_ON`; the packer stops if a packed model does not record its matches.
+
 ## Tests
 
 ```bash
@@ -246,16 +288,16 @@ python3 -m pitch_control.pitch_control_example --match J03WPY --time 6:00
 | Path | Contents |
 | --- | --- |
 | `main.py` | the entry point: download, per-match tables, the five pipelines and the possession forecast's training |
-| `data_loading/` | download from the team's Drive folder; `read_match` (floodlight's DFL readers) |
+| `data_loading/` | download from the team's Drive folder; `read_match` (floodlight's DFL readers); `match_ids` (the matches to train on, without the held-out folder `test_match/`), crash-safe writes and the progress printer with its time left (`util.py`); `pff.py`: PFF FC's World Cup 2022 games, downloaded (resumable) and turned into the kit's format |
 | `preprocessing/` | `restore_trajectories` (event-aided cleaning), `remove_speed_jumps` (the baseline's cleaning), roles of the DFL position codes, match clock, playing directions, goals and red cards, passes and where they ended |
 | `kinematics/` | velocity, acceleration, load ∫\|a\|² dt and distance, with single or double Savitzky-Golay smoothing |
 | `pitch_control/` | the pitch-control models, per-player areas, control at given points, and the video tool |
 | `pitch_control_forecast/` | the graph stack (`graph_stack.py`), the control model we submit: it forecasts the home and away Voronoi control at every frame of the 40 s after a cutoff from the spec's input fields. Its parts: `fields.py` (what they share), `lqr.py` and `ridge.py` (the LQR and the ridge regression), `tactical_features.py` and `positions.py` (features of where the players and the ball are), `graph_features.py` and `graph_network.py` (the graph networks' input and forecast, numpy only; trained with torch by `graph_training.py`) and `second_stage.py` (the stack's weights and the second stage's inputs, with the possession forecast of `possession_forecast/`); `weights/graph_stack.npz` holds its weights, fitted on all matches |
 | `possession_forecast/` | the possession forecast (task 1): `forecast_model.py`, a `ForecastModel` with numpy only (positions, possession history and recent events), and its weights `forecast_weights.npz`, written by `pipelines/possession.py`; the control model's second stage also uses its forecast |
-| `shot_prediction/` | the shot model (task 3): `event_model.py`, an `EventModel` that recomputes the notebook's features from the spec's input and applies its logistic regression with numpy only; `shot_model_numpy.npz` (its weights) and `shot_model_manifest.json`, written by `archived_experiments/shots_prediction/Team_Tech2_Shots_Final_Handoff.ipynb` |
+| `shot_prediction/` | the shot model (task 3): `event_model.py`, an `EventModel` that recomputes the notebook's features from the spec's input and applies its logistic regression with numpy only; `shot_model_numpy.npz` (its weights) and `shot_model_manifest.json`, written by `archived_experiments/shots_prediction/Team_Tech2_Shots_Final_Handoff.ipynb` and, once retrained, by `pipelines/shots.py` |
 | `analysis/` | time windows, regression (OLS, clustered errors, leave-one-match-out) and figures |
-| `pipelines/` | the per-match tables (`match_tables.py`), then the baseline, the model, the comparison, the evaluation and the forecast; `possession.py` trains, scores and saves the possession forecast, on our matches in the kit's input format (`possession_data.py`, from the raw files); `submission.py` packs, checks and zips the submission |
-| `tests/` | checks of the pitch-control models, of the control forecasts, of the shot model's features, of the possession forecast's input, of the submission packer, and of the baseline against its published tables |
+| `pipelines/` | the per-match tables (`match_tables.py`), then the baseline, the model, the comparison, the evaluation and the forecast; `possession.py` trains, scores and saves the possession forecast, on our matches in the kit's input format (`possession_data.py`, from the raw files); `shots.py` does the same for the shot model; `submission.py` packs, checks and zips the submission |
+| `tests/` | checks of the pitch-control models, of the control forecasts, of the shot model's features, of the possession forecast's input, of the data helpers and the PFF conversion, of the shot model's training, of the submission packer, and of the baseline against its published tables |
 | `submission/`, `submission.zip` | the packed submission (`python3 main.py submission`; git-ignored) |
 | `outputs/` | one folder per pipeline, `cache/` (git-ignored) and `baseline_published/` (the baseline's published tables) |
 | `archived_experiments/` | finished exploration notebooks, kept with their outputs; `pitch_control_forecast/` holds the control-forecasting ones (each moves to the repository root in its first code cell), the control models the graph stack replaced (`models/`: `stack_then_ridge.py` and `trees.py`, with their weights and the LQR's and the ridge's in `models/weights/`) and the scripts of the control experiments, by experiment (`ball_lqr/`, `graph_models/`, `lqr_c/`, `second_stage_candidates/`, `second_stage_v2/`, `stack_then_ridge/`, `graph_stack_pipeline/`), whose data and outputs stay in `experiments/`; `shots_prediction/` holds the shot-model experiments: `shot_events_roles.ipynb` (recent events and carrier roles, not shipped), `find_rules.py` (shot and foul rules tested out of match) and the scripts they use (`build_inputs.py`, `build_events.py`, `compare.py`, `try_events_and_roles.py`), whose data and outputs stay in `experiments/`; `possession_forecast/` holds the possession-forecast experiments: `possession_experiments.ipynb` (tries variants of the label models), `compare_variants.py` (the training cutoffs, features, flip thresholds, regularisation and boosted trees compared, with the kinematics features of `candidate_features.py`), whose outputs stay in `experiments/`, and `Team_Tech_Final_Possession_forecast_08122026.ipynb` (the team's Colab notebook that trained the original model) |

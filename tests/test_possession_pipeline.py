@@ -4,6 +4,7 @@ import json
 
 import numpy as np
 import pandas as pd
+import pytest
 from scipy.stats import poisson
 
 from pipelines import possession
@@ -38,9 +39,13 @@ def test_event_features_use_only_events_available_by_the_cutoff():
     features = dict(zip(EVENT_FEATURES, event_features(event_table(tracking), cutoff_time=5.0, current=1)))
     assert features["e_events_10s"] == 3  # the shot is not available yet
     assert features["e_last_tackle"] == 1 and features["e_last_own"] == 0  # the away side won the tackle
+    assert features["e_last_tackle_opp"] == 1 and sum(features[name] for name in fm.LAST_EVENT_FEATURES) == 1
     assert features["e_own_plays_10s"] == 2 and features["e_own_failed_plays_10s"] == 1
     assert features["e_opp_tackles_won_10s"] == 1 and features["e_possession_changes_10s"] == 1
     assert np.isclose(features["e_log_since_last"], np.log1p(2.0))
+    before_tackle = dict(zip(EVENT_FEATURES, event_features(event_table(tracking), cutoff_time=2.5, current=1)))
+    assert before_tackle["e_last_play_own"] == 1 and before_tackle["e_last_play_own_failed"] == 1  # H2's pass
+    assert features["e_last_play_own_failed"] == 0 and features["e_last_play_opp_failed"] == 0  # a tackle last
 
 
 def test_metrics_match_the_kit_on_a_small_case():
@@ -85,3 +90,12 @@ def test_fitted_weights_drive_the_model():
     rows = table.head(50)
     counts = [model.switches(row) for row in rows.to_dict("records")]
     np.testing.assert_array_equal(possession.changes_per_window(possession.forecasts(weights, rows)), counts)
+
+
+def test_switches_per_minute_count_only_known_labels_in_play():
+    minute = 25 * 60
+    labels = np.r_[np.ones(minute // 2), np.zeros(10), 2 * np.ones(minute // 2 - 10), np.ones(minute)]
+    active = np.r_[np.ones(minute, dtype=bool), np.zeros(minute // 2, dtype=bool), np.ones(minute // 2, dtype=bool)]
+    halves = {"firstHalf": {"possession": labels, "active": active}}
+    # 1 -> 2 in play, then 2 -> 1 while the ball is dead (still a switch between frames in play); 1.5 min in play
+    assert possession.switches_per_minute_in_play(halves) == pytest.approx(2 / 1.5)
