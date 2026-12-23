@@ -181,7 +181,8 @@ positions), a ridge regression (`ridge.py`) on the control so far, possession an
 (`tactical_features.py`: the teams' last lines, lengths and widths, who is near and goal-side of the ball, how close
 the players mark, and the ownership of the pitch by the nearest players), graph positions (a graph network that
 corrects every player's change of position from the LQR, then the Voronoi control) and graph control (a graph network
-that forecasts the change of the control). Then a second-stage ridge (`second_stage.py`) on the history extended by
+that forecasts the change of the control); both networks follow Wang, Veličković, Hennes et al. (2024),
+[TacticAI: an AI assistant for football tactics](https://doi.org/10.1038/s41467-024-45965-x). Then a second-stage ridge (`second_stage.py`) on the history extended by
 that forecast and the possession model's (`possession_forecast/`), with the ball at the cutoff, a linear forecast of
 the ball 10 s later and the teams' positions 10 s later from the LQR (`positions.py`, turned towards the goal the home
 team attacks), with graph control blended in at 11–40 s with a weight per second. The graphs of the players and the
@@ -227,7 +228,7 @@ epoch. On a CPU, `--workers N` trains N networks at the same time, each in a pro
 threads (default 4): the networks gain little from more threads, so 4 workers of 2 threads on 8 cores beat 1 of 4
 or 8. The networks are the same as one at a time; every worker holds its training rows (an estimated 2-3 GB for 70 matches)
 in memory. Graph control's network can also be built as in TacticAI, for experiments: `--graph-control-attention` (each
-node weighs the messages it receives, 8 heads, as GATv2), `--graph-control-grouped-views` (the four views of the pitch
+node weighs the messages it receives, 8 heads, as [GATv2](https://arxiv.org/abs/2105.14491)), `--graph-control-grouped-views` (the four views of the pitch
 go through every round together, TacticAI's group convolution; about 20 times slower per training step on a CPU),
 `--graph-control-rounds` (default 2) and `--graph-control-schedule budget` (TacticAI's 50,000 steps at a learning rate
 of 1e-4 instead of stopping after 4 epochs without a better validation loss). Such a run needs its own `--out` and

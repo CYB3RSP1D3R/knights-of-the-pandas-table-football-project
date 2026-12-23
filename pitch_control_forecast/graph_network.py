@@ -8,6 +8,13 @@ views of the pitch's symmetries (as is, mirrored left-right, home and away swapp
 TacticAI's group convolution) passes the four views through every round together, each view paired with each of the
 others, instead of each on its own.
 
+The design follows TacticAI: the players and the ball as the nodes of a graph that passes messages, the four views of
+the pitch's symmetries averaged, and, as options, its group convolution over the views and its GATv2 attention.
+
+Wang, Veličković, Hennes et al. (2024), TacticAI: an AI assistant for football tactics, Nature Communications 15, 1906.
+https://doi.org/10.1038/s41467-024-45965-x
+Brody, Alon & Yahav (2022), How Attentive are Graph Attention Networks?, ICLR 2022. https://arxiv.org/abs/2105.14491
+
 Acknowledgements: We used Claude Code to help write the network in numpy (GraphNetwork, transformed, edges_and_pairs),
 and we validated the results by running the model and by running on the data data."""
 

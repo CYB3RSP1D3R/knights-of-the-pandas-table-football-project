@@ -12,6 +12,10 @@ The graphs of every training cutoff of a half and the trained networks are cache
 contents and the settings, so that refitting on the same matches (as the pipeline's leave-one-match-out does) reuses
 them. A network in training is saved after every epoch, so that after a crash or a power cut it carries on from there.
 
+The networks and their TacticAI-style options follow TacticAI (graph_network.py has the references):
+Wang, Veličković, Hennes et al. (2024), TacticAI: an AI assistant for football tactics, Nature Communications 15, 1906.
+https://doi.org/10.1038/s41467-024-45965-x
+
 Acknowledgements: We used Claude Code to help write the training (half_rows, Design, GraphNet, edges_and_pairs,
 turned_inputs, transformed, loss_of, train, trained_network, training_device), and we validated the results by
 training the model and by running on the data data."""
